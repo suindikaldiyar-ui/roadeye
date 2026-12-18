@@ -175,6 +175,64 @@ async function uploadFrame(imageBase64: string): Promise<string | null> {
   }
 }
 
+/** Таймаут одного вызова модели: основная + запасная укладываются в 90 с ожидания camera-bridge */
+const AI_TIMEOUT_MS = 30_000;
+
+/**
+ * Цепочка моделей Gemini: AI_PROVIDER (основная) → AI_FALLBACK_PROVIDER (запасная).
+ * AI_FALLBACK_PROVIDER=none отключает запасную.
+ */
+function providerChain(): string[] {
+  const primary = process.env.AI_PROVIDER?.trim() || "gemini-2.5-flash";
+  const fallback = process.env.AI_FALLBACK_PROVIDER?.trim() || "gemini-3.5-flash-lite";
+  return fallback === "none" || fallback === primary ? [primary] : [primary, fallback];
+}
+
+function describeAiError(err: unknown): string {
+  if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+    return `таймаут ${AI_TIMEOUT_MS / 1000} с`;
+  }
+  const status = (err as { status?: unknown } | null)?.status;
+  const message = (err instanceof Error ? err.message : "неизвестная ошибка").slice(0, 300);
+  return typeof status === "number" ? `HTTP ${status}: ${message}` : message;
+}
+
+/** Один вызов модели → распарсенный JSON. Ошибка API, таймаут или не-JSON — исключение */
+async function callProvider(
+  ai: GoogleGenAI,
+  model: string,
+  imageBase64: string,
+  mimeType: string
+): Promise<unknown> {
+  let rawText: string;
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { inlineData: { mimeType, data: imageBase64 } },
+            { text: PROMPT },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: "application/json",
+        abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      },
+    });
+    rawText = response.text ?? "";
+  } catch (err) {
+    throw new Error(describeAiError(err));
+  }
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    throw new Error("модель вернула некорректный JSON");
+  }
+}
+
 function normalize(items: unknown[]): AiDefect[] {
   const result: AiDefect[] = [];
   for (const item of items) {
@@ -237,42 +295,32 @@ export async function POST(request: Request) {
     );
   }
 
-  // --- Вызов Gemini ---
-  let rawText: string;
-  try {
-    const ai = new GoogleGenAI({ apiKey });
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { inlineData: { mimeType, data: imageBase64 } },
-            { text: PROMPT },
-          ],
-        },
-      ],
-      config: { responseMimeType: "application/json" },
-    });
-    rawText = response.text ?? "";
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "неизвестная ошибка";
-    return NextResponse.json(
-      { error: `Ошибка обращения к Gemini: ${message}` },
-      { status: 502 }
-    );
+  // --- Вызов модели: основная, при ошибке/перегрузке/таймауте — тот же кадр в запасную ---
+  const ai = new GoogleGenAI({ apiKey });
+  const chain = providerChain();
+  const failures: string[] = [];
+  let parsed: unknown;
+  let provider: string | null = null;
+  for (const candidate of chain) {
+    try {
+      parsed = await callProvider(ai, candidate, imageBase64, mimeType);
+      provider = candidate;
+      break;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      failures.push(`${candidate}: ${message}`);
+      console.warn(`[ai] ${candidate} не ответил: ${message}`);
+    }
   }
 
-  // --- Парсинг ответа ---
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawText);
-  } catch {
+  if (!provider) {
     return NextResponse.json(
-      { error: "Модель вернула некорректный JSON. Попробуйте другое фото." },
+      { error: `Ошибка обращения к ИИ — ${failures.join("; ")}`, provider: null },
       { status: 502 }
     );
   }
+  const fallback = provider !== chain[0];
+  console.log(`[ai] отработал ${provider}${fallback ? " (запасной)" : ""}`);
 
   // Порог уверенности: ниже MIN_CONFIDENCE считаем ложным срабатыванием
   const found = normalize(extractArray(parsed)).filter(
@@ -280,7 +328,7 @@ export async function POST(request: Request) {
   );
 
   if (found.length === 0) {
-    return NextResponse.json({ defects: [], saved: 0 });
+    return NextResponse.json({ defects: [], saved: 0, provider, fallback });
   }
 
   // --- Адрес: геокодированный → ручной → null ---
@@ -314,10 +362,17 @@ export async function POST(request: Request) {
         error: `Дефекты распознаны, но не сохранены: ${insertError.message}`,
         defects: found,
         saved: 0,
+        provider,
+        fallback,
       },
       { status: 500 }
     );
   }
 
-  return NextResponse.json({ defects: found, saved: found.length });
+  return NextResponse.json({
+    defects: found,
+    saved: found.length,
+    provider,
+    fallback,
+  });
 }
