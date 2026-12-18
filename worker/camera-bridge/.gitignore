@@ -1,0 +1,4 @@
+# refresh_token и суточный счётчик запросов
+.state/
+# логи pm2
+logs/
