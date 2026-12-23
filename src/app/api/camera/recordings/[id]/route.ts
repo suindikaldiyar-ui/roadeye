@@ -8,13 +8,14 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
 /** Одна запись с камеры дороги (MP4) — только для вошедших; 422 — запись оказалась из салона */
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const who = await requestIdentity(request.cookies.get(SESSION_COOKIE)?.value, null);
   if (who !== "session") {
     return NextResponse.json({ error: "Нужен вход." }, { status: 401 });
   }
   try {
-    const file = await openRecording(params.id, request.signal);
+    const { id } = await params;
+    const file = await openRecording(id, request.signal);
     return new Response(new Uint8Array(file), {
       headers: {
         "Content-Type": "video/mp4",

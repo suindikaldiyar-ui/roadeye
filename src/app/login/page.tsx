@@ -15,15 +15,16 @@ const ERRORS: Record<string, string> = {
   config: "Вход не настроен на сервере. Обратитесь к администратору.",
 };
 
-export default function LoginPage({
+export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { error?: string; next?: string };
+  searchParams: Promise<{ error?: string; next?: string }>;
 }) {
   // имена недостающих переменных не секрет, а без них вход всё равно не работает
   const { problems } = authEnv();
-  const next = safeNextPath(searchParams.next);
-  const error = problems.length ? null : ERRORS[searchParams.error ?? ""];
+  const params = await searchParams;
+  const next = safeNextPath(params.next);
+  const error = problems.length ? null : ERRORS[params.error ?? ""];
 
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-slate-100 px-4 py-10">

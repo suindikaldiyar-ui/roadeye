@@ -6,7 +6,7 @@ export interface Size {
 }
 
 /** Размер элемента на экране, следит за изменениями */
-export function useSize(ref: RefObject<HTMLElement>): Size | null {
+export function useSize(ref: RefObject<HTMLElement | null>): Size | null {
   const [size, setSize] = useState<Size | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
