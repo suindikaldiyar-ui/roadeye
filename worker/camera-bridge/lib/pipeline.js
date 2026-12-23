@@ -16,8 +16,8 @@ function where(frame) {
   return `кадр ${hhmmss(frame.t)} · ${speed} · ${frame.lat.toFixed(5)},${frame.lon.toFixed(5)}`;
 }
 
-/** Тот же запрос, что делает /capture */
-async function postAnalyze(url, frame) {
+/** Тот же запрос, что делает /capture; вместо cookie входа — токен воркера */
+async function postAnalyze(url, workerToken, frame) {
   const body = JSON.stringify({
     imageBase64: frame.jpeg.toString("base64"),
     mimeType: "image/jpeg",
@@ -32,7 +32,7 @@ async function postAnalyze(url, frame) {
     try {
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${workerToken}` },
         body,
         signal: AbortSignal.timeout(90_000),
       });
@@ -93,7 +93,7 @@ export class Pipeline {
       while (this.queue.length) {
         const frame = this.queue.shift();
         try {
-          const data = await postAnalyze(this.cfg.analyzeUrl, frame);
+          const data = await postAnalyze(this.cfg.analyzeUrl, this.cfg.workerToken, frame);
           this.stats.sent++;
           const saved = Number(data.saved) || 0;
           this.stats.saved += saved;

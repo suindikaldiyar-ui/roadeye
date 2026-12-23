@@ -12,6 +12,7 @@
     "@google/genai": "^2.8.0",
     "@supabase/supabase-js": "^2.45.0",
     "leaflet": "^1.9.4",
+    "mpegts.js": "^1.8.2",
     "next": "^14.2.35",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

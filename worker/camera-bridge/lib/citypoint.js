@@ -244,6 +244,31 @@ export class CityPointApi {
     });
   }
 
+  /** События ТС за период (до 31 дня): тип, время и координаты начала */
+  historyEvents(carId, from, to) {
+    return this.json("data", `/cars/${rfc3986(String(carId))}/history/events/${isoSeconds(from)}/${isoSeconds(to)}`, {
+      bucket: "history",
+    });
+  }
+
+  /** Записи с регистратора, сохранённые на сервере по событиям; доступны и при выключенной машине */
+  videoEvidence(carId, from, to, offset = 0) {
+    return this.json(
+      "data",
+      `/cars/${rfc3986(String(carId))}/history/events/${isoSeconds(from)}/${isoSeconds(to)}/videoEvidence`,
+      { bucket: "history", query: { "page[limit]": "500", "page[offset]": String(offset) } }
+    );
+  }
+
+  /** Файл записи (MP4) */
+  openEvidence(carId, eventId) {
+    return this.call(
+      "data",
+      `/cars/${rfc3986(String(carId))}/history/events/${rfc3986(String(eventId))}/videoEvidence/video/download`,
+      { accept: "*/*", bucket: "history", stream: true }
+    );
+  }
+
   /**
    * Online-видео (FLV). 303 → fetch сам переходит на видеосервер
    * (Authorization при переходе на другой хост не передаётся).
@@ -251,7 +276,8 @@ export class CityPointApi {
    */
   openVideo(carId, channelId) {
     return this.call("video", `/cars/${rfc3986(String(carId))}/videoChannels/${rfc3986(String(channelId))}/video`, {
-      accept: "video/flv",
+      // в документации video/flv, но сервер Сункар МС отвечает на него 406 (проверено 23.12.2026)
+      accept: "*/*",
       stream: true,
       retryOn503: false,
     });

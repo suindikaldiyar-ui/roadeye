@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { supabase } from "@/lib/supabaseClient";
+import { SESSION_COOKIE, requestIdentity } from "@/lib/auth";
 import type { DefectType, Severity } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -254,7 +255,20 @@ function normalize(items: unknown[]): AiDefect[] {
   return result;
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  // Только вошедшие (/capture, «Загрузить фото») или camera-bridge с WORKER_TOKEN —
+  // чужие не должны тратить деньги на ИИ. Middleware проверяет то же самое, это вторая линия.
+  const who = await requestIdentity(
+    request.cookies.get(SESSION_COOKIE)?.value,
+    request.headers.get("authorization")
+  );
+  if (!who) {
+    return NextResponse.json(
+      { error: "Нужен вход: откройте сайт и войдите заново." },
+      { status: 401 }
+    );
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(

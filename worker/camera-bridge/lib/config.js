@@ -55,9 +55,9 @@ export function buildConfig() {
       clientSecret: str("CITYPOINT_CLIENT_SECRET"),
       username: str("CITYPOINT_USERNAME"),
       password: str("CITYPOINT_PASSWORD"),
-      // В доке встречаются оба префикса; у видео-методов чаще /api/v2.1 [проверить через --check]
+      // В доке встречаются оба префикса; у Сункар МС оба раздела отвечают на /v2.1 (--check 23.12.2026)
       dataPrefix: prefix("CITYPOINT_DATA_PREFIX", "/v2.1"),
-      videoPrefix: prefix("CITYPOINT_VIDEO_PREFIX", "/api/v2.1"),
+      videoPrefix: prefix("CITYPOINT_VIDEO_PREFIX", "/v2.1"),
       dailyLimit: num("CITYPOINT_DAILY_LIMIT", 500, { min: 1 }),
       // Запас, который боевой режим не трогает (на --check и ручные запросы)
       dailyReserve: num("CITYPOINT_DAILY_RESERVE", 50, { min: 0 }),
@@ -75,6 +75,8 @@ export function buildConfig() {
     frameMaxAgeSec: num("FRAME_MAX_AGE_SEC", 900, { min: 300 }),
     frameMaxWidth: num("FRAME_MAX_WIDTH", 1280, { min: 320 }),
     analyzeUrl: str("ANALYZE_URL", "http://localhost:3000/api/analyze"),
+    // Authorization: Bearer для /api/analyze — без него сайт ответит 401
+    workerToken: str("WORKER_TOKEN"),
     ffmpegPath: str("FFMPEG_PATH", "ffmpeg"),
     stateDir: path.resolve(WORKER_DIR, str("STATE_DIR", ".state")),
     logLevel: str("LOG_LEVEL", "info"),
@@ -82,7 +84,15 @@ export function buildConfig() {
 
   addSecret(cfg.api.clientSecret);
   addSecret(cfg.api.password);
+  addSecret(cfg.workerToken);
   return cfg;
+}
+
+/** Нужен везде, где кадры уходят в /api/analyze (боевой и демо-режим) */
+export function requireWorkerToken(cfg) {
+  if (!cfg.workerToken) {
+    throw new ConfigError("Не задан WORKER_TOKEN — тот же, что в переменных окружения сайта (.env.local)");
+  }
 }
 
 /** Проверка адреса API: только HTTPS (http — лишь для localhost в тестах) и не сервер CityPoint */
@@ -120,6 +130,7 @@ export function requireApi(cfg, { password = false } = {}) {
 
 export function requireLive(cfg) {
   requireApi(cfg, { password: true });
+  requireWorkerToken(cfg);
   const missing = [];
   if (!cfg.vehicleId) missing.push("VEHICLE_ID");
   if (!cfg.channel) missing.push("CHANNEL");

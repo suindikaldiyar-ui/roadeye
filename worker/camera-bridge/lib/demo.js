@@ -3,7 +3,7 @@
 
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { ConfigError } from "./config.js";
+import { ConfigError, requireWorkerToken } from "./config.js";
 import { log } from "./log.js";
 import { requireFfmpeg, startFrames } from "./ffmpeg.js";
 import { Pipeline, analyzeReachable } from "./pipeline.js";
@@ -15,6 +15,7 @@ export async function runDemo(cfg, { file, lat, lng, speedKmh }) {
   if (!Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
     throw new ConfigError("координаты: --demo <видеофайл> <lat> <lng>, например 51.2333 51.3667");
   }
+  requireWorkerToken(cfg);
   await requireFfmpeg(cfg.ffmpegPath);
   if (!(await analyzeReachable(cfg.analyzeUrl))) {
     throw new ConfigError(`${cfg.analyzeUrl} не отвечает — запустите Next-сервер (npm run dev) или задайте ANALYZE_URL`);

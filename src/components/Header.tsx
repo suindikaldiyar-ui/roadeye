@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Defect } from "@/lib/types";
+import Logo from "./Logo";
 import StatsBar from "./StatsBar";
 
 export default function Header({
@@ -15,17 +16,7 @@ export default function Header({
     <header className="border-b border-slate-200 bg-white">
       <div className="flex flex-col gap-4 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white">
-            {/* простой «глаз»-логотип */}
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-              <path
-                d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"
-                stroke="currentColor"
-                strokeWidth="1.8"
-              />
-              <circle cx="12" cy="12" r="2.8" fill="currentColor" />
-            </svg>
-          </div>
+          <Logo />
           <div>
             <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900">
               RoadEye
@@ -39,6 +30,21 @@ export default function Header({
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-5">
           <StatsBar defects={defects} />
           <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/camera"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 lg:min-h-0 lg:py-1.5"
+          >
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+              <path
+                d="M3 6h13v10H3zM16 9h3l2 3v4h-5M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4zM9.5 8.5v4M7.5 10.5h4"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Камера
+          </Link>
           <Link
             href="/capture"
             className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 lg:min-h-0 lg:py-1.5"
@@ -92,6 +98,24 @@ export default function Header({
             </svg>
             Отчёт
           </button>
+          {/* выход — POST-формой, cookie httpOnly из JS не удалить */}
+          <form method="post" action="/api/auth/logout" className="shrink-0">
+            <button
+              type="submit"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 lg:min-h-0 lg:py-1.5"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
+                <path
+                  d="M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3M10 17l5-5-5-5M15 12H3"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              Выйти
+            </button>
+          </form>
           </div>
         </div>
       </div>
