@@ -1,11 +1,7 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+// шрифты лежат в проекте: сборка на сервере не зависит от Google Fonts
+import "@fontsource-variable/inter/wght.css";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin", "cyrillic"],
-  variable: "--font-inter",
-});
 
 export const metadata: Metadata = {
   title: "RoadEye — мониторинг дефектов дорог",
@@ -19,7 +15,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ru" className={inter.variable}>
+    <html lang="ru">
       <body className="font-sans">{children}</body>
     </html>
   );

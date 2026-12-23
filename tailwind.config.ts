@@ -15,8 +15,8 @@ const config: Config = {
         concrete: "#eef1f4",
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        road: ["var(--font-overpass)", "var(--font-inter)", "system-ui", "sans-serif"],
+        sans: ["Inter Variable", "system-ui", "sans-serif"],
+        road: ["Overpass Variable", "Inter Variable", "system-ui", "sans-serif"],
       },
     },
   },

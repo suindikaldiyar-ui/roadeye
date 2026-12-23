@@ -4,7 +4,6 @@
 //      а рамка садится точнее.
 // Второй шаг нужен только кадрам, где что-то нашлось, поэтому на цену почти не влияет.
 
-import sharp from "sharp";
 import type { Box, DefectType, RoadCondition, Severity } from "@/lib/types";
 import { addUsage, modelChain, type Usage, type VisionModel } from "./providers";
 
@@ -28,6 +27,16 @@ export interface Detection {
 }
 
 export class AiUnavailable extends Error {}
+
+/** Грузим при первом фото: если библиотека не подойдёт серверу, остальной сайт работает */
+async function loadSharp() {
+  try {
+    return (await import("sharp")).default;
+  } catch (err) {
+    console.error("[ai] sharp не загрузился:", err instanceof Error ? err.message : err);
+    throw new AiUnavailable("На сервере не работает обработка фото (sharp).");
+  }
+}
 
 const TYPES: DefectType[] = ["pothole", "crack", "manhole"];
 const SEVERITIES: Severity[] = ["low", "medium", "high"];
@@ -183,6 +192,7 @@ async function review(
   height: number,
   candidates: DetectedDefect[]
 ): Promise<{ defects: DetectedDefect[]; usage: Usage }> {
+  const sharp = await loadSharp();
   const crops = await Promise.all(
     candidates.map(async (candidate) => {
       const area = cropArea(candidate.box!, width, height);
@@ -278,6 +288,7 @@ async function inspect(model: VisionModel, photo: Buffer, width: number, height:
 
 /** Фото любого формата → JPEG с учётом поворота, как его видит человек */
 export async function preparePhoto(input: Buffer) {
+  const sharp = await loadSharp();
   const { data, info } = await sharp(input)
     .rotate()
     .resize({ width: 2560, height: 2560, fit: "inside", withoutEnlargement: true })
@@ -294,6 +305,7 @@ const HIDE_MAX_AREA = 0.03;
  * крупной мозаикой. Восстановить их из файла нельзя.
  */
 export async function hidePrivate(photo: Buffer, width: number, height: number, boxes: Box[]): Promise<Buffer> {
+  const sharp = await loadSharp();
   const patches = await Promise.all(
     boxes
       .filter((box) => box.w * box.h <= HIDE_MAX_AREA)

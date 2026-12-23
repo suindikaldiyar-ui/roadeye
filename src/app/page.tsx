@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/overpass/wght.css";
 import Showcase from "@/components/showcase/Showcase";
-import { overpass } from "@/lib/fonts";
 import { getOverview, type Overview } from "@/lib/overview";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function Page() {
   } catch (err) {
     console.error("[overview]", err instanceof Error ? err.message : err);
     return (
-      <main className={`${overpass.variable} flex min-h-[100dvh] items-center justify-center bg-white p-6 font-road text-ink`}>
+      <main className="flex min-h-[100dvh] items-center justify-center bg-white p-6 font-road text-ink">
         <div className="max-w-md">
           <h1 className="text-2xl font-extrabold">Данные временно недоступны</h1>
           <p className="mt-2 text-lg leading-snug">База не отвечает. Обновите страницу через минуту.</p>
@@ -27,9 +27,5 @@ export default async function Page() {
       </main>
     );
   }
-  return (
-    <div className={overpass.variable}>
-      <Showcase initial={overview} />
-    </div>
-  );
+  return <Showcase initial={overview} />;
 }

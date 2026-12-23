@@ -29,3 +29,6 @@ next-env.d.ts
 
 # test videos (not for git)
 test-videos/
+
+# вывод сборки на хостинге
+build-log.txt

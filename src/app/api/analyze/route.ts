@@ -183,7 +183,8 @@ export async function POST(request: NextRequest) {
   let prepared: Awaited<ReturnType<typeof preparePhoto>>;
   try {
     prepared = await preparePhoto(Buffer.from(imageBase64, "base64"));
-  } catch {
+  } catch (err) {
+    if (err instanceof AiUnavailable) return NextResponse.json({ error: err.message }, { status: 502 });
     return NextResponse.json(
       { error: "Не удалось открыть изображение. Подойдёт JPEG, PNG или WebP." },
       { status: 400 }

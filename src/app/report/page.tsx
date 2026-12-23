@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/overpass/wght.css";
 import Report from "@/components/showcase/Report";
-import { overpass } from "@/lib/fonts";
 import { getOverview, localDay } from "@/lib/overview";
 
 export const dynamic = "force-dynamic";
@@ -10,9 +10,5 @@ export const metadata: Metadata = { title: "Отчёт о состоянии д�
 
 export default async function ReportPage() {
   const overview = await getOverview();
-  return (
-    <div className={overpass.variable}>
-      <Report overview={overview} today={localDay(new Date().toISOString())} />
-    </div>
-  );
+  return <Report overview={overview} today={localDay(new Date().toISOString())} />;
 }
