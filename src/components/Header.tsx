@@ -5,11 +5,9 @@ import StatsBar from "./StatsBar";
 
 export default function Header({
   defects,
-  onOpenReport,
   onOpenUpload,
 }: {
   defects: Defect[];
-  onOpenReport: () => void;
   onOpenUpload: () => void;
 }) {
   return (
@@ -21,9 +19,7 @@ export default function Header({
             <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900">
               RoadEye
             </h1>
-            <p className="text-xs text-slate-500">
-              Мониторинг дефектов дорог · Уральск / Орал
-            </p>
+            <p className="whitespace-nowrap text-xs text-slate-500">Админ-панель</p>
           </div>
         </div>
 
@@ -76,9 +72,8 @@ export default function Header({
             </svg>
             Загрузить фото
           </button>
-          <button
-            type="button"
-            onClick={onOpenReport}
+          <Link
+            href="/report"
             className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700 lg:min-h-0 lg:py-1.5"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none">
@@ -97,7 +92,13 @@ export default function Header({
               />
             </svg>
             Отчёт
-          </button>
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex min-h-[44px] items-center rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 lg:min-h-0 lg:py-1.5"
+          >
+            Главный экран
+          </Link>
           {/* выход — POST-формой, cookie httpOnly из JS не удалить */}
           <form method="post" action="/api/auth/logout" className="shrink-0">
             <button

@@ -9,15 +9,18 @@ import {
 } from "@/lib/constants";
 import SeverityBadge from "./SeverityBadge";
 import AiBadge from "./AiBadge";
+import { DefectCloseup } from "./DefectPhoto";
 
 export default function DefectCard({
   defect,
   active,
   onClick,
+  onOpenPhoto,
 }: {
   defect: Defect;
   active: boolean;
   onClick: () => void;
+  onOpenPhoto: () => void;
 }) {
   return (
     <button
@@ -35,16 +38,16 @@ export default function DefectCard({
           tabIndex={-1}
           onClick={(e) => {
             e.stopPropagation();
-            window.open(defect.photo_url!, "_blank", "noopener,noreferrer");
+            onOpenPhoto();
           }}
           className="mb-2 block overflow-hidden rounded-md"
           title="Открыть фото в полном размере"
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <DefectCloseup
             src={defect.photo_url}
-            alt="Фото дефекта"
-            className="h-28 w-full object-cover"
+            box={defect.box}
+            severity={defect.severity}
+            className="h-32 w-full"
           />
         </span>
       )}
@@ -60,6 +63,10 @@ export default function DefectCard({
         </span>
         <SeverityBadge severity={defect.severity} />
       </div>
+
+      {defect.description && (
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-700">{defect.description}</p>
+      )}
 
       <p className="mt-1 line-clamp-1 text-xs text-slate-600">
         {defect.address ?? "Адрес не указан"}

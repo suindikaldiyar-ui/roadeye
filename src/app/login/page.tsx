@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 
 const ERRORS: Record<string, string> = {
   password: "Неверный пароль. Попробуйте ещё раз.",
+  limit: "Слишком много неверных попыток. Подождите 15 минут.",
   config: "Вход не настроен на сервере. Обратитесь к администратору.",
 };
 
@@ -33,7 +34,7 @@ export default function LoginPage({
             RoadEye
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Мониторинг дефектов дорог · Уральск / Орал
+            Вход в админ-панель
           </p>
         </div>
 
@@ -89,7 +90,12 @@ export default function LoginPage({
         </form>
 
         <p className="mt-4 text-center text-xs text-slate-400">
-          Пилотный доступ. Сессия хранится 30 дней на этом устройстве.
+          Вход сохраняется на этом устройстве 30 дней.
+        </p>
+        <p className="mt-2 text-center text-sm">
+          <a href="/" className="text-slate-600 underline-offset-4 hover:underline">
+            На главный экран
+          </a>
         </p>
       </div>
     </main>

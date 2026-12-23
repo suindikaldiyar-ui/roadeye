@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Defect } from "@/lib/types";
+import { TYPE_LABELS } from "@/lib/constants";
 import DefectCard from "./DefectCard";
+import DefectViewer from "./DefectViewer";
 
 export default function DefectList({
   defects,
@@ -13,6 +15,7 @@ export default function DefectList({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const [opened, setOpened] = useState<Defect | null>(null);
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Прокрутить к выбранной карточке (например, при клике по маркеру на карте)
@@ -48,11 +51,24 @@ export default function DefectList({
                 defect={d}
                 active={d.id === selectedId}
                 onClick={() => onSelect(d.id)}
+                onOpenPhoto={() => setOpened(d)}
               />
             </div>
           ))
         )}
       </div>
+
+      {opened?.photo_url && (
+        <DefectViewer
+          src={opened.photo_url}
+          defects={[{ ...opened, confidence: opened.ai_confidence }]}
+          title={`${TYPE_LABELS[opened.type]}. ${opened.address ?? "Адрес не указан"}`}
+          lat={opened.latitude}
+          lng={opened.longitude}
+          onClose={() => setOpened(null)}
+          status={{ id: opened.id, status: opened.status }}
+        />
+      )}
     </div>
   );
 }

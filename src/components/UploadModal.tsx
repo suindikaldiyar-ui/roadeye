@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { DefectType, Severity } from "@/lib/types";
+import type { Box, DefectType, Severity } from "@/lib/types";
+import { PhotoWithMarks } from "./DefectPhoto";
 import {
   TYPE_LABELS,
   SEVERITY_LABELS,
@@ -14,7 +15,9 @@ interface AiDefect {
   type: DefectType;
   severity: Severity;
   confidence: number;
-  note: string;
+  box: Box | null;
+  description: string;
+  known?: boolean;
 }
 
 type Phase = "form" | "loading" | "done";
@@ -143,6 +146,9 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                       </span>
                     )}
                   </p>
+                  {preview && (
+                    <PhotoWithMarks src={preview} marks={results} className="rounded-lg" />
+                  )}
                   <ul className="space-y-2">
                     {results.map((d, i) => (
                       <li
@@ -171,13 +177,14 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                       </li>
                     ))}
                   </ul>
-                  {results.some((d) => d.note) && (
+                  {results.some((d) => d.description) && (
                     <ul className="space-y-1 text-xs text-slate-500">
                       {results.map(
                         (d, i) =>
-                          d.note && (
+                          d.description && (
                             <li key={i}>
-                              {TYPE_LABELS[d.type]}: {d.note}
+                              {TYPE_LABELS[d.type]}: {d.description}
+                              {d.known && " Уже есть на карте."}
                             </li>
                           )
                       )}

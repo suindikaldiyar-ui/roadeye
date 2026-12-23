@@ -1,42 +1,35 @@
-import { supabase } from "@/lib/supabaseClient";
-import type { Defect } from "@/lib/types";
-import Dashboard from "@/components/Dashboard";
+import type { Metadata } from "next";
+import Showcase from "@/components/showcase/Showcase";
+import { overpass } from "@/lib/fonts";
+import { getOverview, type Overview } from "@/lib/overview";
 
-// Демо-данные: всегда свежее чтение из Supabase, без кэша Next/Vercel
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 export const fetchCache = "force-no-store";
 
-async function getDefects(): Promise<{ defects: Defect[]; error: string | null }> {
-  const { data, error } = await supabase
-    .from("defects")
-    .select("*")
-    .order("detected_at", { ascending: false });
+export const metadata: Metadata = {
+  title: "RoadEye — состояние дорог Уральска",
+  description: "Где в Уральске разбита дорога: фото с камеры, точное место на карте и ход ремонта.",
+};
 
-  if (error) {
-    return { defects: [], error: error.message };
-  }
-  return { defects: (data as Defect[]) ?? [], error: null };
-}
-
+/** Открытая страница: без пароля и без служебных данных */
 export default async function Page() {
-  const { defects, error } = await getDefects();
-
-  if (error) {
+  let overview: Overview;
+  try {
+    overview = await getOverview();
+  } catch (err) {
+    console.error("[overview]", err instanceof Error ? err.message : err);
     return (
-      <main className="flex h-screen items-center justify-center p-6">
-        <div className="max-w-md rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-          <h1 className="text-lg font-semibold text-red-800">
-            Не удалось загрузить данные
-          </h1>
-          <p className="mt-2 text-sm text-red-700">{error}</p>
-          <p className="mt-3 text-xs text-red-600">
-            Проверьте переменные окружения Supabase в .env.local.
-          </p>
+      <main className={`${overpass.variable} flex min-h-[100dvh] items-center justify-center bg-white p-6 font-road text-ink`}>
+        <div className="max-w-md">
+          <h1 className="text-2xl font-extrabold">Данные временно недоступны</h1>
+          <p className="mt-2 text-lg leading-snug">База не отвечает. Обновите страницу через минуту.</p>
         </div>
       </main>
     );
   }
-
-  return <Dashboard defects={defects} />;
+  return (
+    <div className={overpass.variable}>
+      <Showcase initial={overview} />
+    </div>
+  );
 }

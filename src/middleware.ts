@@ -1,8 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE, requestIdentity, verifySessionToken, authEnv } from "@/lib/auth";
 
-/** Открыто без входа */
-const PUBLIC_PATHS = ["/login", "/api/auth/login", "/api/auth/logout"];
+/** Открыто без входа: показ и отчёт. Камера, ИИ и изменение данных — только для администратора */
+const PUBLIC_PATHS = [
+  "/",
+  "/report",
+  "/api/public/overview",
+  "/login",
+  "/api/auth/login",
+  "/api/auth/logout",
+];
 
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -10,9 +17,9 @@ export async function middleware(request: NextRequest) {
   const cookie = request.cookies.get(SESSION_COOKIE)?.value;
 
   if (PUBLIC_PATHS.includes(pathname)) {
-    // уже вошли — со страницы входа сразу на дашборд
+    // уже вошли — со страницы входа сразу в админ-панель
     if (pathname === "/login" && (await verifySessionToken(cookie, env.secret))) {
-      return NextResponse.redirect(new URL("/", request.url));
+      return NextResponse.redirect(new URL("/admin", request.url));
     }
     return NextResponse.next();
   }
@@ -32,7 +39,7 @@ export async function middleware(request: NextRequest) {
   if (await verifySessionToken(cookie, env.secret)) return NextResponse.next();
 
   const login = new URL("/login", request.url);
-  if (pathname !== "/") login.searchParams.set("next", pathname + search);
+  if (pathname !== "/admin") login.searchParams.set("next", pathname + search);
   return NextResponse.redirect(login);
 }
 

@@ -6,7 +6,6 @@ import Header from "./Header";
 import DefectList from "./DefectList";
 import MapView from "./MapView.dynamic";
 import FilterBar, { type Filters, type FilterCategory } from "./FilterBar";
-import ReportView from "./ReportView";
 import UploadModal from "./UploadModal";
 
 const emptyFilters = (): Filters => ({
@@ -18,7 +17,6 @@ const emptyFilters = (): Filters => ({
 export default function Dashboard({ defects }: { defects: Defect[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
-  const [reportOpen, setReportOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   // Активная вкладка на узком экране (на десктопе показываются обе панели)
   const [mobileTab, setMobileTab] = useState<"map" | "list">("map");
@@ -28,7 +26,8 @@ export default function Dashboard({ defects }: { defects: Defect[] }) {
       (d) =>
         (filters.types.size === 0 || filters.types.has(d.type)) &&
         (filters.severities.size === 0 || filters.severities.has(d.severity)) &&
-        (filters.statuses.size === 0 || filters.statuses.has(d.status))
+        // отклонённые человеком видны, только если выбрать их в фильтре
+        (filters.statuses.size === 0 ? d.status !== "rejected" : filters.statuses.has(d.status))
     );
   }, [defects, filters]);
 
@@ -67,7 +66,6 @@ export default function Dashboard({ defects }: { defects: Defect[] }) {
       <div className="screen-only flex min-h-0 flex-1 flex-col">
         <Header
           defects={filteredDefects}
-          onOpenReport={() => setReportOpen(true)}
           onOpenUpload={() => setUploadOpen(true)}
         />
 
@@ -124,13 +122,6 @@ export default function Dashboard({ defects }: { defects: Defect[] }) {
           </section>
         </main>
       </div>
-
-      {reportOpen && (
-        <ReportView
-          defects={filteredDefects}
-          onClose={() => setReportOpen(false)}
-        />
-      )}
 
       {uploadOpen && <UploadModal onClose={() => setUploadOpen(false)} />}
     </div>

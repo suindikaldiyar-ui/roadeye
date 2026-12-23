@@ -58,3 +58,89 @@ body {
     break-inside: avoid;
   }
 }
+
+/* Отчёт на печати: поля задаёт страница, цвета полос и плашек сохраняются */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  .report-sheet {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .report-sheet .leaflet-control-zoom {
+    display: none;
+  }
+}
+
+/* --- Открытая страница --- */
+
+/* Луч сканера: светлая полоса с жёлтой кромкой, как линия разметки */
+.scan-beam {
+  background: linear-gradient(90deg, transparent 72%, rgb(255 198 41 / 0.28) 99.6%, #ffc629 99.6%);
+  transform: translateX(-100%);
+  animation: scan-sweep linear forwards;
+}
+
+@keyframes scan-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Уголки сходятся на дефекте */
+.scan-lock {
+  animation: scan-lock 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes scan-lock {
+  from {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+/* Линия от дефекта на кадре к точке на карте */
+.scan-leader {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: scan-leader 0.55s 0.2s ease-out forwards;
+}
+
+@keyframes scan-leader {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Точка «здесь» на карте */
+.here-pulse {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 5px solid #ffc629;
+  box-shadow: 0 0 0 2px #17212b;
+}
+
+/* Подложка карты тише данных */
+.quiet-map .leaflet-tile-pane {
+  filter: grayscale(0.85) contrast(0.92) brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scan-beam {
+    display: none;
+  }
+
+  .scan-lock,
+  .scan-leader {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

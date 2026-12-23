@@ -25,7 +25,7 @@ export interface FrameReply {
 
 /** Часть кадра с дорогой */
 const ROAD = { y: 0.36, h: 0.4 };
-const AI_MAX_WIDTH = 1600;
+const AI_MAX_WIDTH = 2048;
 const THUMB_WIDTH = 320;
 
 interface Rect {

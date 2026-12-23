@@ -93,10 +93,23 @@ export async function requestIdentity(
   return null;
 }
 
+/** Главная страница администратора */
+export const ADMIN_PATH = "/admin";
+
 /** Куда вернуть после входа: только внутренние пути, без петли на /login и без /api */
 export function safeNextPath(value: unknown): string {
-  if (typeof value !== "string" || !value.startsWith("/")) return "/";
-  if (value.startsWith("//") || value.startsWith("/\\")) return "/";
-  if (value.startsWith("/login") || value.startsWith("/api")) return "/";
+  if (typeof value !== "string" || !value.startsWith("/")) return ADMIN_PATH;
+  if (value.startsWith("//") || value.startsWith("/\\")) return ADMIN_PATH;
+  // адрес уходит в заголовок Location: ничего, кроме обычных символов ссылки
+  if (!/^[\w\-./?=&%]+$/.test(value)) return ADMIN_PATH;
+  if (value === "/" || value.startsWith("/login") || value.startsWith("/api")) return ADMIN_PATH;
   return value;
+}
+
+/**
+ * Переход относительным адресом. NextResponse.redirect требует полный, а за nginx сервер
+ * знает себя как localhost:3000 — и отправил бы туда же браузер посетителя.
+ */
+export function redirectTo(path: string): Response {
+  return new Response(null, { status: 303, headers: { Location: path } });
 }

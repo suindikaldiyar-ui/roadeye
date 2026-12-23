@@ -16,6 +16,7 @@ import {
   formatConfidence,
 } from "@/lib/constants";
 import Legend from "./Legend";
+import { DefectCloseup } from "./DefectPhoto";
 
 function makeIcon(color: string, active: boolean): L.DivIcon {
   const size = active ? 20 : 16;
@@ -121,11 +122,11 @@ export default function MapView({
                     rel="noreferrer"
                     className="block"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <DefectCloseup
                       src={d.photo_url}
-                      alt="Фото дефекта"
-                      className="h-[120px] w-full rounded-md object-cover"
+                      box={d.box}
+                      severity={d.severity}
+                      className="h-[140px] w-full rounded-md"
                     />
                   </a>
                 )}

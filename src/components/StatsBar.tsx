@@ -37,27 +37,19 @@ function Divider() {
 export default function StatsBar({ defects }: { defects: Defect[] }) {
   const total = defects.length;
 
-  const bySeverity = {
-    high: defects.filter((d) => d.severity === "high").length,
-    medium: defects.filter((d) => d.severity === "medium").length,
-    low: defects.filter((d) => d.severity === "low").length,
-  };
+  const dangerous = defects.filter((d) => d.severity === "high" && d.status !== "fixed").length;
 
   const byStatus = {
-    new: defects.filter((d) => d.status === "new").length,
     in_progress: defects.filter((d) => d.status === "in_progress").length,
     fixed: defects.filter((d) => d.status === "fixed").length,
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <StatItem label="всего дефектов" value={total} />
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      <StatItem label="дефектов" value={total} />
       <Divider />
-      <StatItem label="высокая" value={bySeverity.high} dotColor={SEVERITY_COLORS.high} />
-      <StatItem label="средняя" value={bySeverity.medium} dotColor={SEVERITY_COLORS.medium} />
-      <StatItem label="низкая" value={bySeverity.low} dotColor={SEVERITY_COLORS.low} />
+      <StatItem label="опасных" value={dangerous} dotColor={SEVERITY_COLORS.high} />
       <Divider />
-      <StatItem label="новые" value={byStatus.new} accent="text-blue-600" />
       <StatItem label="в работе" value={byStatus.in_progress} accent="text-amber-600" />
       <StatItem label="устранено" value={byStatus.fixed} accent="text-emerald-600" />
     </div>

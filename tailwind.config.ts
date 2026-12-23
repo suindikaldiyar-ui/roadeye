@@ -8,14 +8,15 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        severity: {
-          high: "#dc2626",
-          medium: "#f59e0b",
-          low: "#eab308",
-        },
+        // открытая страница и отчёт: краски дорожного указателя и разметки
+        sign: { DEFAULT: "#0a4fa3", deep: "#083c7d" },
+        lane: "#ffc629",
+        ink: "#17212b",
+        concrete: "#eef1f4",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        road: ["var(--font-overpass)", "var(--font-inter)", "system-ui", "sans-serif"],
       },
     },
   },

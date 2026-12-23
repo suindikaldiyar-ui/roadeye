@@ -5,8 +5,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** Выход только POST-ом (форма в шапке), чтобы его нельзя было вызвать чужой ссылкой */
-export async function POST(request: Request) {
-  const response = NextResponse.redirect(new URL("/login", request.url), 303);
+export async function POST() {
+  const response = new NextResponse(null, { status: 303, headers: { Location: "/" } });
   response.cookies.set(SESSION_COOKIE, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

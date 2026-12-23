@@ -3,10 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import type { DefectType, Severity } from "@/lib/types";
-import { SEVERITY_COLORS, SEVERITY_LABELS, TYPE_LABELS, formatConfidence } from "@/lib/constants";
+import type { Box, DefectType, RoadCondition, Severity } from "@/lib/types";
+import {
+  CONDITION_LABELS,
+  SEVERITY_COLORS,
+  SEVERITY_LABELS,
+  TYPE_LABELS,
+  formatConfidence,
+} from "@/lib/constants";
 import { createFrameReader, type FrameReader } from "@/lib/frameReader";
 import { collectClips } from "@/lib/clipFiles";
+
+import { PhotoWithMarks } from "./DefectPhoto";
+import DefectViewer from "./DefectViewer";
 
 const CameraMap = dynamic(() => import("./CameraMap"), { ssr: false });
 
@@ -16,6 +25,10 @@ interface FoundDefect {
   type: DefectType;
   severity: Severity;
   confidence: number;
+  box: Box | null;
+  description: string;
+  /** Такой дефект рядом уже записан */
+  known?: boolean;
 }
 
 export interface FrameResult {
@@ -26,6 +39,9 @@ export interface FrameResult {
   thumb: string;
   /** null — кадр получен с камеры, но в ИИ не отправлялся */
   defects: FoundDefect[] | null;
+  condition?: RoadCondition;
+  /** Полный кадр: храним только для кадров с дефектами */
+  photo?: string;
   /** Отправлен в ИИ, ответа ещё нет */
   pending?: boolean;
   error?: string;
@@ -36,6 +52,8 @@ interface Clip {
   /** null — запись с сервера, скачивается, когда до неё доходит очередь */
   file: File | null;
   recordingId?: string;
+  /** Когда снято, если известно */
+  at?: string;
   duration: number | null;
   /** Запись не нужна или её уже нет: второй раз не качаем, запросов к API в сутки мало */
   failure?: Error;
@@ -71,7 +89,7 @@ const RETRY_LIVE_MS = 60_000;
 const MAX_LIVE_RETRIES = 120;
 /** Больше строк в ленте не держим: камера может работать весь день */
 const MAX_FEED = 300;
-const EMPTY_STATS = { seen: 0, sent: 0, defects: 0, still: 0, noGps: 0 };
+const EMPTY_STATS = { seen: 0, sent: 0, defects: 0, still: 0, noGps: 0, cost: 0 };
 
 const SOURCES: { id: Source; label: string }[] = [
   { id: "file", label: "Записи" },
@@ -193,6 +211,7 @@ export default function CameraClient() {
 
   const [frames, setFrames] = useState<FrameResult[]>([]);
   const [stats, setStats] = useState(EMPTY_STATS);
+  const [opened, setOpened] = useState<FrameResult | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const disconnectRef = useRef<(() => void) | null>(null);
@@ -323,6 +342,7 @@ export default function CameraClient() {
         name: `${dayOf(r.at)}, запись ${i + 1}`,
         file: null,
         recordingId: r.id,
+        at: r.at,
         duration: null,
       }));
     try {
@@ -504,7 +524,7 @@ export default function CameraClient() {
   // --- Один кадр: координаты → ИИ → лента ---
 
   const analyze = useCallback(
-    async (rowId: number, image: string, place: { lat: number; lng: number }) => {
+    async (rowId: number, image: string, place: { lat: number; lng: number }, shotAt?: string) => {
       // «Остановить» не обрывает уже отправленный кадр: он оплачен, результат дойдёт в ленту
       const session = sessionRef.current;
       const finish = (r: Partial<FrameResult>) =>
@@ -519,10 +539,10 @@ export default function CameraClient() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             imageBase64: image.slice(image.indexOf(",") + 1),
-            mimeType: "image/jpeg",
             latitude: place.lat,
             longitude: place.lng,
             address: "Камера (авто)",
+            shotAt,
           }),
         });
         const data = await res.json();
@@ -530,8 +550,16 @@ export default function CameraClient() {
         if (res.ok) {
           const defects: FoundDefect[] = data.defects ?? [];
           errorsRef.current = 0;
-          finish({ defects });
-          setStats((s) => ({ ...s, defects: s.defects + defects.length }));
+          finish({
+            defects,
+            condition: data.condition,
+            photo: defects.length ? image : undefined,
+          });
+          setStats((s) => ({
+            ...s,
+            defects: s.defects + defects.length,
+            cost: s.cost + (data.usage?.costUsd ?? 0),
+          }));
           return;
         }
         error = data.error ?? `HTTP ${res.status}`;
@@ -553,7 +581,7 @@ export default function CameraClient() {
   );
 
   const processFrame = useCallback(
-    async (time: string, at: number) => {
+    async (time: string, at: number, shotAt?: string) => {
       const video = videoRef.current!;
       if (!video.videoWidth || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
       const { aiOn: useAi, cropRoad: crop, manual: manualText, source: src } = settingsRef.current;
@@ -603,7 +631,7 @@ export default function CameraClient() {
       lastSentRef.current = place;
       sentRef.current += 1;
       setStats((s) => ({ ...s, sent: s.sent + 1 }));
-      const request = analyze(add({ pending: true }), image, place).finally(() => {
+      const request = analyze(add({ pending: true }), image, place, shotAt).finally(() => {
         inFlightRef.current.delete(request);
       });
       inFlightRef.current.add(request);
@@ -645,7 +673,7 @@ export default function CameraClient() {
           setMessage({
             kind: "info",
             text: settingsRef.current.aiOn
-              ? "Запись проверена до конца. Повторная проверка запишет те же дефекты второй раз."
+              ? "Запись проверена до конца. Найденные дефекты уже на карте дашборда."
               : "Запись прошла до конца. ИИ был выключен, в базу ничего не записано.",
           });
         }
@@ -751,7 +779,7 @@ export default function CameraClient() {
           : list.length > 1
             ? `${i + 1} · ${clock(t)}`
             : clock(t);
-        const shot = processFrame(label, t);
+        const shot = processFrame(label, t, clip.at);
         if (video.paused) await video.play().catch(() => {});
         await shot;
         next += settingsRef.current.intervalSec;
@@ -770,6 +798,7 @@ export default function CameraClient() {
   const totalSec = clips.reduce((n, c) => n + (c.duration ?? 0), 0);
   const expected = clips.reduce((n, c) => n + Math.ceil((c.duration ?? 0) / intervalSec), 0);
   const recordingDays = Array.from(new Set((recordings ?? []).map((r) => dayOf(r.at))));
+  const lastFound = frames.find((f) => f.photo && f.defects?.length);
   const manualBad = manual.trim() !== "" && !parseManual(manual);
   const paused = !running && resumeRef.current.clip + resumeRef.current.time > 0;
 
@@ -777,13 +806,13 @@ export default function CameraClient() {
     <div className="flex min-h-[100dvh] flex-col bg-slate-100 lg:h-[100dvh]">
       <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
         <Link
-          href="/"
+          href="/admin"
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 lg:min-h-[36px]"
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
             <path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Дашборд
+          Админ-панель
         </Link>
         <h1 className="text-lg font-bold tracking-tight text-slate-900">Камера скорой</h1>
         <div role="tablist" aria-label="Источник видео" className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:ml-auto sm:w-auto">
@@ -981,7 +1010,9 @@ export default function CameraClient() {
                     <span className="block font-medium text-slate-900">Искать дефекты через ИИ</span>
                     <span className="block text-slate-500">
                       {aiOn
-                        ? "Каждый кадр — платный запрос. Дефекты сразу попадают на дашборд."
+                        ? stats.sent
+                          ? `Расход: около $${stats.cost.toFixed(2)} за ${stats.sent} кадров. Дефекты сразу попадают на дашборд.`
+                          : "Каждый кадр — платный запрос. Дефекты сразу попадают на дашборд."
                         : "Выключено: только видео, время и координаты. В базу ничего не пишется."}
                     </span>
                   </span>
@@ -1023,6 +1054,24 @@ export default function CameraClient() {
                 </label>
               </div>
             </div>
+          )}
+
+          {lastFound && (
+            <button
+              type="button"
+              onClick={() => setOpened(lastFound)}
+              className="block w-full shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white text-left transition-colors hover:border-slate-400"
+            >
+              <PhotoWithMarks src={lastFound.photo!} marks={lastFound.defects!} />
+              <span className="block px-4 py-3">
+                <span className="block text-sm font-semibold text-slate-900">
+                  Последняя находка: {lastFound.defects!.map((d) => TYPE_LABELS[d.type].toLowerCase()).join(", ")}
+                </span>
+                <span className="mt-1 block text-sm leading-relaxed text-slate-600">
+                  {lastFound.defects![0].description}
+                </span>
+              </span>
+            </button>
           )}
         </section>
 
@@ -1074,10 +1123,14 @@ export default function CameraClient() {
             {frames.map((f) => (
               <li key={f.id} className="flex items-center gap-3 px-3 py-2.5">
                 {f.thumb ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.thumb} alt="" className="h-14 w-32 shrink-0 rounded bg-slate-200 object-cover" />
+                  <PhotoWithMarks
+                    src={f.thumb}
+                    marks={f.defects ?? []}
+                    labels={false}
+                    className="w-40 shrink-0 rounded bg-slate-200"
+                  />
                 ) : (
-                  <div className="h-14 w-32 shrink-0 rounded bg-slate-200" />
+                  <div className="h-12 w-40 shrink-0 rounded bg-slate-200" />
                 )}
                 <div className="min-w-0 flex-1">
                   {f.error ? (
@@ -1089,7 +1142,10 @@ export default function CameraClient() {
                       {f.lat === undefined ? "Кадр получен, GPS не прочитан" : "Кадр получен"}
                     </p>
                   ) : f.defects.length === 0 ? (
-                    <p className="text-sm text-slate-600">Дефектов нет</p>
+                    <p className="text-sm text-slate-600">
+                      Дефектов нет
+                      {f.condition && `, ${CONDITION_LABELS[f.condition]}`}
+                    </p>
                   ) : (
                     <ul className="flex flex-wrap gap-x-3 gap-y-1">
                       {f.defects.map((d, i) => (
@@ -1100,9 +1156,22 @@ export default function CameraClient() {
                             title={SEVERITY_LABELS[d.severity]}
                           />
                           {TYPE_LABELS[d.type]} {formatConfidence(d.confidence)}
+                          {d.known && <span className="font-normal text-slate-500">уже на карте</span>}
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {f.defects?.[0] && (
+                    <p className="mt-0.5 text-sm leading-snug text-slate-600">{f.defects[0].description}</p>
+                  )}
+                  {f.photo && (
+                    <button
+                      type="button"
+                      onClick={() => setOpened(f)}
+                      className="mt-0.5 text-sm font-medium text-sky-700 underline-offset-4 hover:underline"
+                    >
+                      Открыть фото
+                    </button>
                   )}
                   <p className="mt-0.5 text-xs tabular-nums text-slate-500">
                     {f.time}
@@ -1114,6 +1183,17 @@ export default function CameraClient() {
           </ul>
         </section>
       </main>
+
+      {opened?.photo && (
+        <DefectViewer
+          src={opened.photo}
+          defects={opened.defects ?? []}
+          title={opened.time}
+          lat={opened.lat}
+          lng={opened.lng}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </div>
   );
 }
