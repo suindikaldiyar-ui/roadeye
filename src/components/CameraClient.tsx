@@ -13,6 +13,7 @@ import {
 } from "@/lib/constants";
 import { createFrameReader, type FrameReader } from "@/lib/frameReader";
 import { collectClips } from "@/lib/clipFiles";
+import { sunAltitude } from "@/lib/daylight";
 import { plural } from "@/lib/text";
 
 import { PhotoWithMarks } from "./DefectPhoto";
@@ -60,11 +61,23 @@ interface Clip {
   failure?: Error;
   /** Скачивание, которое уже идёт */
   loading?: Promise<void>;
+  /** Отмечена для проверки */
+  picked: boolean;
+  /** В этом проходе уже пройдена */
+  done?: boolean;
+  /** Солнце за горизонтом: на такой записи ям почти не видно */
+  dark?: boolean;
+  /** Сколько кадров посмотрел ИИ, есть ли на них дефекты и сколько из них новых */
+  checked?: number;
+  damaged?: boolean;
+  found?: number;
 }
 
 interface Recording {
   id: string;
   at: string;
+  lat: number | null;
+  lng: number | null;
 }
 
 /** Каждый кадр — платный запрос к ИИ: через столько кадров останавливаемся и спрашиваем */
@@ -73,6 +86,12 @@ const CONFIRM_EVERY = 80;
 const MIN_MOVE_M = 8;
 /** Быстрее скорая не едет: такой скачок координат — ошибка чтения */
 const MAX_SPEED_MS = 60;
+/** Столько вышел один кадр на первых проверках 24.12.2026; нужно для прикидки до запуска */
+const COST_PER_FRAME_USD = 0.004;
+/** Обычная длина записи с регистратора */
+const CLIP_SEC = 7;
+/** Уральск — если у записи нет своих координат */
+const CITY = { lat: 51.2278, lng: 51.3865 };
 const MAX_ERRORS_IN_ROW = 3;
 /** Больше запросов к ИИ одновременно не держим: видео ждёт на паузе */
 const MAX_IN_FLIGHT = 3;
@@ -111,8 +130,13 @@ function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
   return Math.hypot(dx, dy);
 }
 
+/** Часы Уральска, где бы ни открыли страницу */
+const TIME_ZONE = "Asia/Oral";
 const dayOf = (iso: string) =>
-  new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+  new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: TIME_ZONE });
+
+const timeOf = (iso: string) =>
+  new Date(iso).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE });
 
 /** 1 запись, 2 записи, 5 записей */
 function records(n: number) {
@@ -208,7 +232,12 @@ export default function CameraClient() {
   const [waiting, setWaiting] = useState(false);
   const [running, setRunning] = useState(false);
   const [askMore, setAskMore] = useState(false);
-  const [message, setMessage] = useState<{ kind: "error" | "info"; text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    kind: "error" | "info";
+    text: string;
+    /** Показать ссылку на отчёт */
+    report?: boolean;
+  } | null>(null);
 
   const [clips, setClipsState] = useState<Clip[]>([]);
   // цикл проверки запускается сразу после открытия, до следующей отрисовки
@@ -217,6 +246,9 @@ export default function CameraClient() {
     clipsRef.current = next;
     setClipsState(next);
   }, []);
+  /** Поля записей меняем на месте (их держит цикл проверки), а экран обновляем так */
+  const refreshClips = useCallback(() => setClipsState([...clipsRef.current]), []);
+  const [shown, setShown] = useState<Clip | null>(null);
   const [loadingClip, setLoadingClip] = useState(false);
   const [recordings, setRecordings] = useState<Recording[] | null>(null);
   const [progress, setProgress] = useState<{ clip: number; time: number } | null>(null);
@@ -244,6 +276,8 @@ export default function CameraClient() {
   const lastThumbRef = useRef("");
   /** Хэш видео → номер записи, где оно встретилось первым */
   const seenClipsRef = useRef(new Map<string, string>());
+  /** Запись, которую человек открыл последней: опоздавшие скачивания её не вытеснят */
+  const viewRef = useRef<Clip | null>(null);
   const autoStartRef = useRef(false);
   const sentRef = useRef(0);
   const confirmAtRef = useRef(CONFIRM_EVERY);
@@ -297,6 +331,7 @@ export default function CameraClient() {
     confirmAtRef.current = CONFIRM_EVERY;
     errorsRef.current = 0;
     setProgress(null);
+    for (const clip of clipsRef.current) clip.done = false;
   }
 
   function chooseSource(next: Source) {
@@ -321,7 +356,7 @@ export default function CameraClient() {
     const ready: Clip[] = [];
     for (const file of files) {
       try {
-        ready.push({ name: file.name, file, duration: (await readInfo(file)).duration });
+        ready.push({ name: file.name, file, duration: (await readInfo(file)).duration, picked: true });
       } catch (err) {
         problems.push(`${file.name}: ${(err as Error).message}`);
       }
@@ -360,34 +395,50 @@ export default function CameraClient() {
     // по порядку поездки: от ранних к поздним
     const next: Clip[] = [...list]
       .sort((a, b) => a.at.localeCompare(b.at))
-      // время события в API расходится с временем на видео до получаса, поэтому его не показываем
-      .map((r, i) => ({
-        name: `${dayOf(r.at)}, запись ${i + 1}`,
-        file: null,
-        recordingId: r.id,
-        at: r.at,
-        duration: null,
-      }));
+      .map((r, i) => {
+        const dark = sunAltitude(new Date(r.at), r.lat ?? CITY.lat, r.lng ?? CITY.lng) < 0;
+        return {
+          name: `${dayOf(r.at)}, запись ${i + 1}`,
+          file: null,
+          recordingId: r.id,
+          at: r.at,
+          duration: null,
+          dark,
+          picked: !dark,
+        };
+      });
+    setClips(next);
+    setConnected(true);
+    setConnecting(false);
+    // первую дневную показываем сразу; что проверять, выбирает человек
+    for (const clip of [...next.filter((c) => !c.dark), ...next.filter((c) => c.dark)]) {
+      if (await view(clip)) return;
+      if (clipsRef.current !== next) return; // уже открыли другой день
+      if (!(clip.failure instanceof SkipClip)) return; // нет связи — остальные не перебираем
+    }
+  }
+
+  /** Показать запись, не запуская проверку. true — видео открылось */
+  async function view(clip: Clip): Promise<boolean> {
+    setMessage(null);
+    setLoadingClip(true);
+    setShown(clip);
+    viewRef.current = clip;
+    // недосмотренная запись начнётся сначала: в плеере теперь другая
+    resumeRef.current = { clip: 0, time: 0 };
     try {
-      // первую показываем сразу; записи не с дороги убираем из списка
-      while (next.length) {
-        next.slice(1, 1 + PRELOAD).forEach((clip) => loadClip(clip).catch(() => {}));
-        try {
-          await showClip(next[0]);
-          break;
-        } catch (err) {
-          if (!(err instanceof SkipClip)) throw err;
-          next.shift();
-        }
-      }
-      if (!next.length) throw new Error("За этот день записей дороги нет.");
-      setClips(next);
-      setConnected(true);
-      if (!settingsRef.current.aiOn) void start();
+      await loadClip(clip);
+      if (viewRef.current !== clip) return false;
+      await showClip(clip);
+      return true;
     } catch (err) {
-      setMessage({ kind: "error", text: (err as Error).message });
+      if (viewRef.current === clip && !(err instanceof SkipClip)) {
+        setMessage({ kind: "error", text: (err as Error).message });
+      }
+      return false;
     } finally {
-      setConnecting(false);
+      if (viewRef.current === clip) setLoadingClip(false);
+      refreshClips();
     }
   }
 
@@ -416,7 +467,10 @@ export default function CameraClient() {
       clip.duration = info.duration;
     })()
       .catch((err) => {
-        if (err instanceof SkipClip) clip.failure = err;
+        if (err instanceof SkipClip) {
+          clip.failure = err;
+          clip.picked = false;
+        }
         throw err;
       })
       .finally(() => {
@@ -427,6 +481,7 @@ export default function CameraClient() {
 
   async function showClip(clip: Clip) {
     await loadClip(clip);
+    setShown(clip);
     const file = clip.file!;
     const video = videoRef.current!;
     disconnectRef.current?.();
@@ -547,7 +602,7 @@ export default function CameraClient() {
   // --- Один кадр: координаты → ИИ → лента ---
 
   const analyze = useCallback(
-    async (rowId: number, image: string, place: { lat: number; lng: number }, shotAt?: string) => {
+    async (rowId: number, image: string, place: { lat: number; lng: number }, clip?: Clip) => {
       // «Остановить» не обрывает уже отправленный кадр: он оплачен, результат дойдёт в ленту
       const session = sessionRef.current;
       const finish = (r: Partial<FrameResult>) =>
@@ -565,7 +620,7 @@ export default function CameraClient() {
             latitude: place.lat,
             longitude: place.lng,
             address: "Камера (авто)",
-            shotAt,
+            shotAt: clip?.at,
           }),
         });
         const data = await res.json();
@@ -578,6 +633,14 @@ export default function CameraClient() {
         if (res.ok) {
           const defects: FoundDefect[] = data.defects ?? [];
           errorsRef.current = 0;
+          // одна яма видна на нескольких кадрах подряд: считаем её один раз
+          const fresh = defects.filter((d) => !d.known).length;
+          if (clip) {
+            clip.checked = (clip.checked ?? 0) + 1;
+            clip.found = (clip.found ?? 0) + fresh;
+            clip.damaged ||= defects.length > 0;
+            refreshClips();
+          }
           finish({
             defects,
             condition: data.condition,
@@ -585,13 +648,15 @@ export default function CameraClient() {
           });
           setStats((s) => ({
             ...s,
-            defects: s.defects + defects.length,
+            defects: s.defects + fresh,
             cost: s.cost + (data.usage?.costUsd ?? 0),
           }));
           return;
         }
         error = data.error ?? `HTTP ${res.status}`;
         needLogin = res.status === 401;
+        // распознано, но не сохранилось: за кадр заплачено, находку всё равно показываем
+        if (data.defects?.length) finish({ defects: data.defects, photo: image });
       } catch (err) {
         if (session !== sessionRef.current) return;
         error = err instanceof Error ? err.message : "нет связи с сайтом";
@@ -605,11 +670,11 @@ export default function CameraClient() {
         setMessage({ kind: "error", text: `Проверка остановлена, ИИ не отвечает: ${error}` });
       }
     },
-    [stop]
+    [stop, refreshClips]
   );
 
   const processFrame = useCallback(
-    async (time: string, at: number, shotAt?: string) => {
+    async (time: string, at: number, clip?: Clip) => {
       const video = videoRef.current!;
       if (!video.videoWidth || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
       const { aiOn: useAi, cropRoad: crop, manual: manualText, source: src } = settingsRef.current;
@@ -659,7 +724,7 @@ export default function CameraClient() {
       lastSentRef.current = place;
       sentRef.current += 1;
       setStats((s) => ({ ...s, sent: s.sent + 1 }));
-      const request = analyze(add({ pending: true }), image, place, shotAt).finally(() => {
+      const request = analyze(add({ pending: true }), image, place, clip).finally(() => {
         inFlightRef.current.delete(request);
       });
       inFlightRef.current.add(request);
@@ -698,11 +763,19 @@ export default function CameraClient() {
           if (signal.aborted) return;
           resumeRef.current = { clip: 0, time: 0 };
           setProgress(null);
+          const { aiOn: paid } = settingsRef.current;
+          for (const clip of clipsRef.current) {
+            // оплаченные записи снимаем с отметки, чтобы случайно не проверить второй раз
+            if (paid && clip.done && clip.recordingId) clip.picked = false;
+            clip.done = false;
+          }
+          refreshClips();
           setMessage({
             kind: "info",
-            text: settingsRef.current.aiOn
-              ? "Запись проверена до конца. Найденные дефекты уже на карте дашборда."
-              : "Запись прошла до конца. ИИ был выключен, в базу ничего не записано.",
+            text: paid
+              ? "Проверка закончена. Результат уже на главном экране и в отчёте."
+              : "Записи прошли до конца. ИИ был выключен, в базу ничего не записано.",
+            report: paid,
           });
         }
         return;
@@ -717,6 +790,7 @@ export default function CameraClient() {
       if (!signal.aborted) setMessage({ kind: "error", text: (err as Error).message });
     } finally {
       sleeper.dispose();
+      refreshClips(); // место остановки лежит в ref: без этого кнопка не узнает о нём
       if (abortRef.current === controller) stop();
     }
   }
@@ -734,11 +808,16 @@ export default function CameraClient() {
     const list = clipsRef.current;
     const video = videoRef.current!;
     let failed = 0;
-    for (let i = resumeRef.current.clip; i < list.length; i++) {
-      const clip = list[i];
-      const from = i === resumeRef.current.clip ? resumeRef.current.time : 0;
+    viewRef.current = null;
+    const waiting = () => list.filter((c) => c.picked && !c.done);
+    for (;;) {
+      const paused = list[resumeRef.current.clip];
+      const from = paused?.picked && !paused.done ? resumeRef.current.time : 0;
+      const clip = from > 0 ? paused : waiting()[0];
+      if (!clip) break;
+      const i = list.indexOf(clip);
       setProgress({ clip: i, time: from });
-      for (const upcoming of list.slice(i + 1, i + 1 + PRELOAD)) loadClip(upcoming).catch(() => {});
+      for (const upcoming of waiting().filter((c) => c !== clip).slice(0, PRELOAD)) loadClip(upcoming).catch(() => {});
       if (from === 0) {
         lastSeenRef.current = null; // другой ролик — другое место
         if (!clip.file) setLoadingClip(true);
@@ -749,7 +828,9 @@ export default function CameraClient() {
           failed = 0;
         } catch (err) {
           if (signal.aborted) return false;
-          resumeRef.current = { clip: i + 1, time: 0 };
+          clip.done = true;
+          resumeRef.current = { clip: 0, time: 0 };
+          refreshClips();
           if (err instanceof SkipClip) continue;
           // одна битая запись не должна остановить проверку всего дня
           const error = (err as Error).message;
@@ -824,14 +905,16 @@ export default function CameraClient() {
           : list.length > 1
             ? `${i + 1} · ${clock(t)}`
             : clock(t);
-        const shot = processFrame(label, t, clip.at);
+        const shot = processFrame(label, t, clip);
         if (video.paused) await video.play().catch(() => {});
         await shot;
         next += settingsRef.current.intervalSec;
       }
       // скачанные записи в памяти не копим: повторно их отдаст кэш браузера
       if (clip.recordingId) clip.file = null;
-      resumeRef.current = { clip: i + 1, time: 0 };
+      clip.done = true;
+      resumeRef.current = { clip: 0, time: 0 };
+      refreshClips();
     }
     return !signal.aborted;
   }
@@ -845,7 +928,13 @@ export default function CameraClient() {
   const recordingDays = Array.from(new Set((recordings ?? []).map((r) => dayOf(r.at))));
   const lastFound = frames.find((f) => f.photo && f.defects?.length);
   const manualBad = manual.trim() !== "" && !parseManual(manual);
-  const paused = !running && resumeRef.current.clip + resumeRef.current.time > 0;
+  const paused = !running && (resumeRef.current.time > 0 || clips.some((c) => c.done));
+  const left = clips.filter((c) => c.picked && !c.done);
+  const price = left.length * Math.ceil(CLIP_SEC / intervalSec) * COST_PER_FRAME_USD;
+  const setPicked = (test: (clip: Clip) => boolean) => {
+    for (const clip of clips) clip.picked = !(clip.failure instanceof SkipClip) && test(clip);
+    refreshClips();
+  };
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-slate-100 lg:h-[100dvh]">
@@ -891,7 +980,7 @@ export default function CameraClient() {
             />
             {connected && loadingClip && (
               <p role="status" className="absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-lg bg-slate-900/85 px-4 py-2.5 text-sm text-white">
-                Загружаю следующую запись…
+                Загружаю запись…
               </p>
             )}
             {!connected && (
@@ -990,6 +1079,11 @@ export default function CameraClient() {
               }`}
             >
               {message.text}
+              {message.report && (
+                <Link href="/report" className="ml-2 font-semibold underline underline-offset-4">
+                  Открыть отчёт
+                </Link>
+              )}
             </p>
           )}
 
@@ -1014,12 +1108,17 @@ export default function CameraClient() {
                 <button
                   type="button"
                   onClick={() => (running ? stop() : void start())}
-                  disabled={!running && manualBad}
+                  disabled={!running && (manualBad || (source === "file" && left.length === 0))}
                   className={`min-h-[48px] flex-1 rounded-lg px-5 text-sm font-semibold text-white transition-colors disabled:opacity-50 sm:flex-none ${
                     running ? "bg-red-600 hover:bg-red-700" : "bg-slate-900 hover:bg-slate-700"
                   }`}
                 >
-                  {running ? "Остановить" : askMore || paused ? "Продолжить" : aiOn ? "Искать дефекты" : "Запустить"}
+                  {running
+                    ? "Остановить"
+                    : fromServer && left.length === 0
+                      ? "Отметьте записи"
+                      : (askMore || paused ? "Продолжить" : aiOn ? "Искать дефекты" : "Запустить") +
+                      (fromServer ? `, ${records(left.length)}` : "")}
                 </button>
                 <button
                   type="button"
@@ -1031,18 +1130,103 @@ export default function CameraClient() {
                   }}
                   className="min-h-[48px] rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  {source === "file" ? "Другие записи" : "Отключить"}
+                  {source !== "file" ? "Отключить" : fromServer ? "Другой день" : "Другие записи"}
                 </button>
                 {source === "file" && (
                   <p className="w-full text-sm text-slate-500 sm:ml-auto sm:w-auto">
-                    {progress
-                      ? `${clips.length > 1 ? `Ролик ${progress.clip + 1} из ${clips.length}` : clock(progress.time)}${fromServer ? `, ${clips[progress.clip].name}` : ""}`
-                      : fromServer
-                        ? records(clips.length)
+                    {fromServer
+                      ? running && progress
+                        ? `Идёт ${clips[progress.clip].name}`
+                        : aiOn && left.length > 0
+                          ? `Проверка обойдётся примерно в $${price.toFixed(2)}`
+                          : ""
+                      : progress
+                        ? clips.length > 1
+                          ? `Ролик ${progress.clip + 1} из ${clips.length}`
+                          : clock(progress.time)
                         : `${clips.length > 1 ? `Роликов: ${clips.length}, ` : ""}${clock(totalSec)}, до ${expected} кадров`}
                   </p>
                 )}
               </div>
+
+              {fromServer && (
+                <div className="mt-4 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center gap-x-1 text-sm">
+                    <p className="mr-auto font-medium text-slate-900">Что проверить</p>
+                    {(
+                      [
+                        ["Дневные", (c: Clip) => !c.dark],
+                        ["Все", () => true],
+                        ["Снять отметки", () => false],
+                      ] as [string, (c: Clip) => boolean][]
+                    ).map(([label, test]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        disabled={running}
+                        onClick={() => setPicked(test)}
+                        className="min-h-[44px] rounded-md px-2.5 font-medium text-sky-700 underline-offset-4 hover:underline disabled:opacity-50"
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
+                    {clips.map((clip, i) => {
+                      const skipped = clip.failure instanceof SkipClip;
+                      return (
+                        <li
+                          key={clip.recordingId}
+                          className={`flex items-center ${shown === clip ? "bg-sky-50" : ""}`}
+                        >
+                          <label className="flex min-h-[48px] w-12 shrink-0 cursor-pointer items-center justify-center">
+                            <input
+                              type="checkbox"
+                              checked={clip.picked}
+                              disabled={running || skipped}
+                              onChange={(e) => {
+                                clip.picked = e.target.checked;
+                                refreshClips();
+                              }}
+                              aria-label={`Проверить запись ${i + 1}`}
+                              className="h-5 w-5 rounded border-slate-300 accent-slate-900 disabled:opacity-40"
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={running || skipped}
+                            aria-current={shown === clip ? "true" : undefined}
+                            onClick={() => void view(clip)}
+                            className="flex min-h-[48px] min-w-0 flex-1 flex-wrap items-center gap-x-3 py-1.5 pr-3 text-left text-sm disabled:cursor-default"
+                          >
+                            <span className={`font-medium ${skipped ? "text-slate-400" : "text-slate-900"}`}>
+                              Запись {i + 1}
+                            </span>
+                            <span className="tabular-nums text-slate-600">около {timeOf(clip.at!)}</span>
+                            {clip.dark && !skipped && <span className="text-slate-500">темно</span>}
+                            <span
+                              className={`ml-auto ${clip.found ? "font-semibold text-red-700" : "text-slate-500"}`}
+                            >
+                              {skipped
+                                ? clip.failure!.message
+                                : clip.checked
+                                  ? clip.found
+                                    ? `Найдено: ${clip.found}`
+                                    : clip.damaged
+                                      ? "Уже на карте"
+                                      : "Дефектов нет"
+                                  : ""}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="mt-2 text-sm text-slate-500">
+                    Нажмите на запись, чтобы посмотреть её бесплатно. Проверяются только отмеченные.
+                  </p>
+                </div>
+              )}
 
               <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
                 <label className="flex min-h-[44px] items-center gap-2.5 text-sm text-slate-700 sm:col-span-2">
@@ -1186,9 +1370,8 @@ export default function CameraClient() {
                   <div className="h-12 w-40 shrink-0 rounded bg-slate-200" />
                 )}
                 <div className="min-w-0 flex-1">
-                  {f.error ? (
-                    <p className="text-sm text-red-700 [overflow-wrap:anywhere]">{f.error}</p>
-                  ) : f.pending ? (
+                  {f.error && <p className="text-sm text-red-700 [overflow-wrap:anywhere]">{f.error}</p>}
+                  {f.error && !f.defects?.length ? null : f.pending ? (
                     <p className="text-sm text-slate-500">Проверяю…</p>
                   ) : f.defects === null ? (
                     <p className="text-sm text-slate-600">
