@@ -66,6 +66,7 @@ function describe(err: unknown): string {
     return `не ответил за ${TIMEOUT_MS / 1000} с`;
   }
   const status = (err as { status?: unknown } | null)?.status;
+  if (status === 429) return "лимит запросов исчерпан, попробуйте позже";
   const message = (err instanceof Error ? err.message : "неизвестная ошибка").slice(0, 300);
   return typeof status === "number" ? `HTTP ${status}: ${message}` : message;
 }

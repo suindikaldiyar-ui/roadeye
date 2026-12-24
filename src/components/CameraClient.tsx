@@ -13,6 +13,7 @@ import {
 } from "@/lib/constants";
 import { createFrameReader, type FrameReader } from "@/lib/frameReader";
 import { collectClips } from "@/lib/clipFiles";
+import { plural } from "@/lib/text";
 
 import { PhotoWithMarks } from "./DefectPhoto";
 import DefectViewer from "./DefectViewer";
@@ -77,8 +78,14 @@ const MAX_ERRORS_IN_ROW = 3;
 const MAX_IN_FLIGHT = 3;
 /** Столько битых мест в одной записи обходим, дальше берём следующую */
 const MAX_BROKEN = 5;
+/** Видео не движется дольше — считаем место битым */
+const STUCK_MS = 4000;
+/** Браузер не ответил на открытие или перемотку */
+const VIDEO_WAIT_MS = 10_000;
+/** Одна запись скачивается 5–20 секунд; дольше — связь оборвалась */
+const DOWNLOAD_WAIT_MS = 120_000;
 /** Сколько следующих записей качать заранее, чтобы видео шло без остановок */
-const PRELOAD = 2;
+const PRELOAD = 1;
 const RECORDING_DAYS = 30;
 /** Камера дороги снимает 4:3, камера салона — 16:9 */
 const MAX_ROAD_ASPECT = 1.5;
@@ -154,7 +161,9 @@ function createSleeper() {
 
 function once(target: EventTarget, event: string, failEvent = "error"): Promise<void> {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => (off(), reject(new Error("видео не открылось"))), VIDEO_WAIT_MS);
     const off = () => {
+      clearTimeout(timer);
       target.removeEventListener(event, ok);
       target.removeEventListener(failEvent, fail);
     };
@@ -163,6 +172,18 @@ function once(target: EventTarget, event: string, failEvent = "error"): Promise<
     target.addEventListener(event, ok);
     target.addEventListener(failEvent, fail);
   });
+}
+
+/** Скачивание с пределом по времени; оборвавшееся пробуем ещё раз */
+async function download(url: string): Promise<{ res: Response; blob: Blob | null }> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_WAIT_MS) });
+      return { res, blob: res.ok ? await res.blob() : null };
+    } catch {
+      if (attempt >= 1) throw new Error("Запись не скачалась: нет связи с сайтом.");
+    }
+  }
 }
 
 async function readInfo(file: File): Promise<{ duration: number; aspect: number }> {
@@ -211,6 +232,7 @@ export default function CameraClient() {
 
   const [frames, setFrames] = useState<FrameResult[]>([]);
   const [stats, setStats] = useState(EMPTY_STATS);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [opened, setOpened] = useState<FrameResult | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -266,6 +288,7 @@ export default function CameraClient() {
     sessionRef.current += 1;
     setFrames([]);
     setStats(EMPTY_STATS);
+    setWarnings([]);
     resumeRef.current = { clip: 0, time: 0 };
     lastSentRef.current = null;
     lastSeenRef.current = null;
@@ -373,7 +396,7 @@ export default function CameraClient() {
     if (clip.failure) return Promise.reject(clip.failure);
     if (clip.file) return Promise.resolve();
     clip.loading ??= (async () => {
-      const res = await fetch(recordingUrl(clip.recordingId!));
+      const { res, blob } = await download(recordingUrl(clip.recordingId!));
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         const text = data.error ?? `HTTP ${res.status}`;
@@ -381,7 +404,7 @@ export default function CameraClient() {
         if (res.status === 404) clip.failure = error;
         throw error;
       }
-      const file = new File([await res.blob()], clip.name, { type: "video/mp4" });
+      const file = new File([blob!], clip.name, { type: "video/mp4" });
       const info = await readInfo(file);
       // то же правило, что на сервере (MAX_ROAD_ASPECT), — на случай старой копии в кэше браузера
       if (info.aspect > MAX_ROAD_ASPECT) throw new SkipClip("Запись не с камеры дороги.");
@@ -547,6 +570,11 @@ export default function CameraClient() {
         });
         const data = await res.json();
         if (session !== sessionRef.current) return;
+        if (Array.isArray(data.warnings)) {
+          const fresh = data.warnings as string[];
+          // тот же список — та же ссылка, чтобы не перерисовывать экран на каждый кадр
+          setWarnings((old) => (old.join() === fresh.join() ? old : fresh));
+        }
         if (res.ok) {
           const defects: FoundDefect[] = data.defects ?? [];
           errorsRef.current = 0;
@@ -740,13 +768,30 @@ export default function CameraClient() {
 
       let broken = 0;
       let brokenAt = 0;
+      let movedAt = Date.now();
+      let lastTime = -1;
+      let replayed = false;
       for (let next = from; !video.ended; await sleep(40)) {
         if (signal.aborted || (video.currentTime >= next && needConfirm())) {
           video.pause();
           resumeRef.current = { clip: i, time: next };
           return false;
         }
-        if (video.error) {
+        if (video.currentTime !== lastTime || video.paused || document.hidden) {
+          lastTime = video.currentTime;
+          movedAt = Date.now();
+        }
+        // бывает, что на битом месте браузер не сообщает об ошибке, а просто замирает
+        const stuck = Date.now() - movedAt > STUCK_MS;
+        if (stuck && !replayed) {
+          // чаще всего помогает открыть запись заново; снятые кадры второй раз не берём
+          replayed = true;
+          await showClip(clip).catch(() => {});
+          movedAt = Date.now();
+          continue;
+        }
+        if (video.error || stuck) {
+          movedAt = Date.now();
           // на битом кадре браузер бросает файл целиком: открываем заново со следующего ключевого
           // кадра (они идут раз в секунду), теряем только эту секунду
           const after = Math.floor(Math.max(video.currentTime, brokenAt)) + 1.1;
@@ -948,6 +993,14 @@ export default function CameraClient() {
             </p>
           )}
 
+          {warnings.length > 0 && (
+            <ul role="status" className="grid gap-1.5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {warnings.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          )}
+
           {askMore && (
             <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
               Отправлено кадров: {stats.sent}. Каждый кадр — платный запрос к ИИ. Нажмите
@@ -1011,7 +1064,7 @@ export default function CameraClient() {
                     <span className="block text-slate-500">
                       {aiOn
                         ? stats.sent
-                          ? `Расход: около $${stats.cost.toFixed(2)} за ${stats.sent} кадров. Дефекты сразу попадают на дашборд.`
+                          ? `Расход: около $${stats.cost.toFixed(2)} за ${stats.sent} ${plural(stats.sent, "кадр", "кадра", "кадров")}. Дефекты сразу попадают на дашборд.`
                           : "Каждый кадр — платный запрос. Дефекты сразу попадают на дашборд."
                         : "Выключено: только видео, время и координаты. В базу ничего не пишется."}
                     </span>

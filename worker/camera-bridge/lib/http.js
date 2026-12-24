@@ -101,6 +101,8 @@ export async function apiFetch(budget, url, opts = {}) {
     retryOn503 = true,
     stream = false,
     timeoutMs = 20_000,
+    /** Сколько раз повторять при сбое; каждый повтор тратит суточный лимит */
+    retries = RETRY_DELAYS_MS.length,
   } = opts;
 
   for (let attempt = 0; ; attempt++) {
@@ -131,7 +133,7 @@ export async function apiFetch(budget, url, opts = {}) {
       }
     } catch (err) {
       clearTimeout(timer);
-      if (retry && attempt < RETRY_DELAYS_MS.length) {
+      if (retry && attempt < retries) {
         L.warn(`${method} ${pathOf(url)}: ${describeError(err)} — повтор через ${RETRY_DELAYS_MS[attempt] / 1000} с`);
         await sleep(RETRY_DELAYS_MS[attempt]);
         continue;
@@ -140,7 +142,7 @@ export async function apiFetch(budget, url, opts = {}) {
     }
 
     const retryable = res.status === 429 || (res.status >= 500 && (res.status !== 503 || retryOn503));
-    if (retryable && retry && attempt < RETRY_DELAYS_MS.length) {
+    if (retryable && retry && attempt < retries) {
       const wait = Math.max(RETRY_DELAYS_MS[attempt], retryAfterMs(res.headers));
       L.warn(`${method} ${pathOf(url)}: HTTP ${res.status} — повтор через ${Math.round(wait / 1000)} с`);
       res.cancel?.();

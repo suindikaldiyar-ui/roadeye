@@ -22,7 +22,8 @@ export interface Detection {
   /** Номера машин и лица: их закрашиваем до сохранения фото */
   hide: Box[];
   provider: string;
-  fallback: boolean;
+  /** Почему не ответила основная модель, если кадр смотрела запасная */
+  fallbackReason: string | null;
   usage: Usage;
 }
 
@@ -343,7 +344,7 @@ export async function detectDefects(photo: Buffer, width: number, height: number
         `[ai] ${model.name}${i ? " (запасной)" : ""}: дефектов ${result.defects.length}, ` +
           `токены ${inputTokens}+${outputTokens}${costUsd === null ? "" : `, $${costUsd.toFixed(4)}`}`
       );
-      return { ...result, provider: model.name, fallback: i > 0 };
+      return { ...result, provider: model.name, fallbackReason: failures.join("; ") || null };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       failures.push(`${model.name}: ${message}`);

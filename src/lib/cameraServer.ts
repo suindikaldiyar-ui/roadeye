@@ -5,7 +5,7 @@
 import path from "node:path";
 import { mp4FrameSize } from "./mp4";
 import { ConfigError, buildConfig, requireApi } from "../../worker/camera-bridge/lib/config.js";
-import { Budget, DailyLimitError } from "../../worker/camera-bridge/lib/http.js";
+import { Budget, DailyLimitError, NetworkError } from "../../worker/camera-bridge/lib/http.js";
 import {
   AuthError,
   CityPointApi,
@@ -19,6 +19,8 @@ import {
 const AUTH_COOLDOWN_MS = 15 * 60_000;
 /** Поток расходует трафик SIM-карты регистратора — забытая вкладка не должна висеть сутками */
 const MAX_SESSION_MS = 30 * 60_000;
+/** Данные записи не идут дольше — соединение оборвалось */
+const DOWNLOAD_STALL_MS = 15_000;
 
 export class CameraError extends Error {
   constructor(
@@ -75,6 +77,8 @@ interface CameraState {
   lastError: string | null;
   offline: boolean;
   recordings?: { days: number; loadedAt: number; list: Recording[] };
+  /** Завершится, когда скачается последняя запись в очереди */
+  downloads?: Promise<void>;
 }
 
 // globalThis: маршруты собираются в разные бандлы, а состояние нужно одно
@@ -125,6 +129,10 @@ function explain(err: unknown, what: string): CameraError {
       `API не принял логин или пароль (${err.message}). Следующая попытка — через 15 минут.`,
       502
     );
+  }
+  if (err instanceof NetworkError) {
+    console.error(`[camera] ${what}:`, err.message);
+    return new CameraError(`${what}: сервер Сункара не отвечает, попробуйте позже.`, 502);
   }
   return new CameraError(`${what}: ${err instanceof Error ? err.message : String(err)}`, 502);
 }
@@ -187,10 +195,52 @@ export async function listRecordings(days: number): Promise<Recording[]> {
 }
 
 /** Файл записи MP4 */
+/**
+ * Очередь на скачивание: несколько записей сразу сервер Сункара не успевает отдать,
+ * и все они обрываются по таймауту. По одной приходят примерно за 10 секунд.
+ */
+async function enterQueue(signal: AbortSignal): Promise<() => void> {
+  const before = state.downloads;
+  let leave!: () => void;
+  state.downloads = new Promise((resolve) => (leave = resolve));
+  await before;
+  if (signal.aborted) {
+    leave();
+    throw new CameraError("Запрос отменён.", 499);
+  }
+  return leave;
+}
+
+/** Тело ответа целиком. Если данные перестали идти, соединение рвём, а не ждём вечно */
+async function readAll(res: VideoResponse): Promise<Buffer> {
+  const reader = res.body!.getReader();
+  const chunks: Uint8Array[] = [];
+  for (;;) {
+    let timer: NodeJS.Timeout | undefined;
+    const stalled = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new CameraError("Сервер камеры перестал отдавать запись.", 504)),
+        DOWNLOAD_STALL_MS
+      );
+    });
+    try {
+      const { done, value } = await Promise.race([reader.read(), stalled]);
+      if (done) return Buffer.concat(chunks);
+      chunks.push(value);
+    } catch (err) {
+      res.cancel?.();
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
 export async function openRecording(
   id: string,
   signal: AbortSignal
 ): Promise<Buffer> {
+  let leave: (() => void) | undefined;
   try {
     // список общий для всех маршрутов; после перезапуска сервера он ещё не загружен
     const known = (list?: Recording[]) => list?.some((r) => r.id === id) ?? false;
@@ -198,6 +248,7 @@ export async function openRecording(
       throw new CameraError("Среди записей дороги такой нет.", 404);
     }
     const { cfg, api } = connect();
+    leave = await enterQueue(signal);
     const res: VideoResponse = await api.openEvidence(cfg.vehicleId, id);
     const type = res.headers.get("content-type") ?? "";
     if (res.status !== 200 || !type.startsWith("video/") || !res.body) {
@@ -206,7 +257,7 @@ export async function openRecording(
       throw new CameraError(`API ответил HTTP ${res.status}: ${errorSummary(text)}`, 502);
     }
     signal.addEventListener("abort", () => res.cancel?.(), { once: true });
-    const file = Buffer.from(await new Response(res.body).arrayBuffer());
+    const file = await readAll(res);
     const size = mp4FrameSize(file);
     if (!size || size.width / size.height > MAX_ROAD_ASPECT) {
       throw new CameraError("Запись не с камеры дороги, пропущена.", 422);
@@ -214,6 +265,8 @@ export async function openRecording(
     return file;
   } catch (err) {
     throw explain(err, "Не удалось открыть запись");
+  } finally {
+    leave?.();
   }
 }
 

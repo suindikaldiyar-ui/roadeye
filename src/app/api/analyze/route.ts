@@ -202,9 +202,14 @@ export async function POST(request: NextRequest) {
       { status: err instanceof AiUnavailable ? 502 : 500 }
     );
   }
-  const { defects, condition, provider, fallback, usage } = result;
+  const { defects, condition, provider, fallbackReason, usage } = result;
+  /** Проверка прошла, но не так, как задумано: сотрудник должен это видеть */
+  const warnings: string[] = [];
+  if (fallbackReason) {
+    warnings.push(`Основной ИИ не ответил (${fallbackReason}). Кадры смотрит запасной ${provider}, он ошибается чаще.`);
+  }
   const detectedAt = shotAt(body.shotAt);
-  const answer = { condition, provider, fallback, usage };
+  const answer = { condition, provider, warnings, usage };
 
   // журнал проверенных мест: по нему отчёт считает пройденные километры и чистые участки
   const { error: checkError } = await supabase.from("road_checks").insert({
@@ -216,10 +221,11 @@ export async function POST(request: NextRequest) {
     model: provider,
   });
   if (checkError) {
-    console.warn(
+    console.warn(`[db] road_checks: ${checkError.message}`);
+    warnings.push(
       isMissing(checkError.code)
-        ? "[db] нет таблицы road_checks — выполните supabase/002-ai.sql"
-        : `[db] road_checks: ${checkError.message}`
+        ? "Проверенные километры не сохраняются: база не обновлена, выполните supabase/002-ai.sql."
+        : `Проверенные километры не сохраняются: ${checkError.message}`
     );
   }
 

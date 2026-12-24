@@ -265,7 +265,8 @@ export class CityPointApi {
     return this.call(
       "data",
       `/cars/${rfc3986(String(carId))}/history/events/${rfc3986(String(eventId))}/videoEvidence/video/download`,
-      { accept: "*/*", bucket: "history", stream: true }
+      // запись приходит за 10–20 с, при нагрузке дольше: ждём с запасом, а повторяем только раз
+      { accept: "*/*", bucket: "history", stream: true, timeoutMs: 45_000, retries: 1 }
     );
   }
 
