@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import type { Defect } from "@/lib/types";
+import { LanguageSwitch, useLanguage } from "./Language";
 import Logo from "./Logo";
 import StatsBar from "./StatsBar";
 
@@ -10,22 +13,25 @@ export default function Header({
   defects: Defect[];
   onOpenUpload: () => void;
 }) {
+  const { t } = useLanguage();
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="flex flex-col gap-4 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-3.5">
         <div className="flex items-center gap-3">
           <Logo />
           <div>
             <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900">
               RoadEye
             </h1>
-            <p className="whitespace-nowrap text-xs text-slate-500">Админ-панель</p>
+            <p className="whitespace-nowrap text-xs text-slate-500">{t("Админ-панель")}</p>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:gap-5">
-          <StatsBar defects={defects} />
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="contents">
+          <div className="lg:ml-auto">
+            <StatsBar defects={defects} />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
           <Link
             href="/camera"
             className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 lg:min-h-0 lg:py-1.5"
@@ -39,7 +45,7 @@ export default function Header({
                 strokeLinejoin="round"
               />
             </svg>
-            Камера
+            {t("Камера")}
           </Link>
           <Link
             href="/capture"
@@ -54,7 +60,7 @@ export default function Header({
                 strokeLinejoin="round"
               />
             </svg>
-            Запись маршрута
+            {t("Запись маршрута")}
           </Link>
           <button
             type="button"
@@ -70,7 +76,7 @@ export default function Header({
                 strokeLinejoin="round"
               />
             </svg>
-            Загрузить фото
+            {t("Загрузить фото")}
           </button>
           <Link
             href="/report"
@@ -91,14 +97,15 @@ export default function Header({
                 strokeLinejoin="round"
               />
             </svg>
-            Отчёт
+            {t("Отчёт")}
           </Link>
           <Link
             href="/"
             className="inline-flex min-h-[44px] items-center rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 lg:min-h-0 lg:py-1.5"
           >
-            Главный экран
+            {t("Главная")}
           </Link>
+          <LanguageSwitch />
           {/* выход — POST-формой, cookie httpOnly из JS не удалить */}
           <form method="post" action="/api/auth/logout" className="shrink-0">
             <button
@@ -114,7 +121,7 @@ export default function Header({
                   strokeLinejoin="round"
                 />
               </svg>
-              Выйти
+              {t("Выйти")}
             </button>
           </form>
           </div>

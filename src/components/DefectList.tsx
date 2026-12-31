@@ -5,6 +5,7 @@ import type { Defect } from "@/lib/types";
 import { TYPE_LABELS } from "@/lib/constants";
 import DefectCard from "./DefectCard";
 import DefectViewer from "./DefectViewer";
+import { useLanguage } from "./Language";
 
 export default function DefectList({
   defects,
@@ -15,6 +16,7 @@ export default function DefectList({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const { t, place } = useLanguage();
   const [opened, setOpened] = useState<Defect | null>(null);
   const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
@@ -30,14 +32,14 @@ export default function DefectList({
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
-        <h2 className="text-sm font-semibold text-slate-700">Дефекты</h2>
+        <h2 className="text-sm font-semibold text-slate-700">{t("Дефекты")}</h2>
         <span className="text-xs text-slate-400">{defects.length}</span>
       </div>
 
       <div className="flex-1 space-y-2 overflow-y-auto p-3">
         {defects.length === 0 ? (
           <p className="px-1 py-8 text-center text-sm text-slate-400">
-            Дефекты не найдены
+            {t("Дефекты не найдены")}
           </p>
         ) : (
           defects.map((d) => (
@@ -62,7 +64,7 @@ export default function DefectList({
         <DefectViewer
           src={opened.photo_url}
           defects={[{ ...opened, confidence: opened.ai_confidence }]}
-          title={`${TYPE_LABELS[opened.type]}. ${opened.address ?? "Адрес не указан"}`}
+          title={`${t(TYPE_LABELS[opened.type])}. ${opened.address ? place(opened.address) : t("Адрес не указан")}`}
           lat={opened.latitude}
           lng={opened.longitude}
           onClose={() => setOpened(null)}

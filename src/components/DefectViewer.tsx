@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { Box, DefectType, Severity } from "@/lib/types";
 import StatusControl, { type StatusTarget } from "./StatusControl";
 import { SEVERITY_COLORS, SEVERITY_LABELS, TYPE_LABELS, formatConfidence } from "@/lib/constants";
+import { useLanguage } from "./Language";
 import { DefectCloseup, PhotoWithMarks } from "./DefectPhoto";
 
 export interface ViewedDefect {
@@ -34,6 +35,7 @@ export default function DefectViewer({
   /** Запись в базе, статус которой можно сменить */
   status?: StatusTarget;
 }) {
+  const { t, about } = useLanguage();
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -68,7 +70,7 @@ export default function DefectViewer({
           onClick={onClose}
           className="min-h-[40px] shrink-0 rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
         >
-          Закрыть
+          {t("Закрыть")}
         </button>
       </div>
       <PhotoWithMarks src={src} marks={defects} className="bg-slate-900" />
@@ -90,18 +92,18 @@ export default function DefectViewer({
                   className="h-2.5 w-2.5 rounded-full"
                   style={{ background: SEVERITY_COLORS[d.severity] }}
                 />
-                {TYPE_LABELS[d.type]}
+                {t(TYPE_LABELS[d.type])}
                 <span className="text-sm font-normal text-slate-500">
-                  {SEVERITY_LABELS[d.severity].toLowerCase()} серьёзность
+                  {t("Серьёзность").toLowerCase()}: {t(SEVERITY_LABELS[d.severity]).toLowerCase()}
                 </span>
               </p>
               {d.confidence != null && (
-                <p className="mt-0.5 text-sm text-slate-600">Уверенность ИИ {formatConfidence(d.confidence)}</p>
+                <p className="mt-0.5 text-sm text-slate-600">{t("Уверенность ИИ {value}", { value: formatConfidence(d.confidence) })}</p>
               )}
               {d.description && (
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{d.description}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{about(d.description)}</p>
               )}
-              {d.known && <p className="mt-1.5 text-sm text-slate-500">Уже есть на карте, повторно не записан.</p>}
+              {d.known && <p className="mt-1.5 text-sm text-slate-500">{t("Уже есть на карте, повторно не записан.")}</p>}
             </div>
           </li>
         ))}

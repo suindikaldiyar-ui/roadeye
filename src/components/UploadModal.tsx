@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Box, DefectType, Severity } from "@/lib/types";
 import { PhotoWithMarks } from "./DefectPhoto";
+import { useLanguage } from "./Language";
 import {
   TYPE_LABELS,
   SEVERITY_LABELS,
@@ -23,6 +24,7 @@ interface AiDefect {
 type Phase = "form" | "loading" | "done";
 
 export default function UploadModal({ onClose }: { onClose: () => void }) {
+  const { t, about } = useLanguage();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -103,13 +105,13 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
         {/* Заголовок */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
           <h2 className="text-base font-semibold text-slate-900">
-            Распознавание дефектов на фото
+            {t("Распознавание дефектов на фото")}
           </h2>
           <button
             type="button"
             onClick={onClose}
             className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
-            aria-label="Закрыть"
+            aria-label={t("Закрыть")}
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
               <path
@@ -129,20 +131,20 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
               {results.length === 0 ? (
                 <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-6 text-center">
                   <p className="text-sm font-medium text-slate-700">
-                    Дефектов не обнаружено
+                    {t("Дефектов не обнаружено")}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    ИИ не нашёл ям, трещин или повреждённых люков на фото.
+                    {t("ИИ не нашёл ям, трещин или повреждённых люков на фото.")}
                   </p>
                 </div>
               ) : (
                 <>
                   <p className="text-sm font-medium text-slate-700">
-                    ИИ нашёл дефектов: {results.length}
+                    {t("ИИ нашёл дефектов: {n}", { n: results.length })}
                     {saved > 0 && (
                       <span className="text-slate-400">
                         {" "}
-                        · сохранено в базу: {saved}
+                        · {t("сохранено в базу: {n}", { n: saved })}
                       </span>
                     )}
                   </p>
@@ -163,11 +165,11 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                             }}
                           />
                           <span className="font-medium">
-                            {TYPE_LABELS[d.type]}
+                            {t(TYPE_LABELS[d.type])}
                           </span>
                           <span className="text-slate-400">·</span>
                           <span style={{ color: SEVERITY_COLORS[d.severity] }}>
-                            {SEVERITY_LABELS[d.severity]}
+                            {t(SEVERITY_LABELS[d.severity])}
                           </span>
                           <span className="text-slate-400">·</span>
                           <span className="tabular-nums text-slate-600">
@@ -183,8 +185,8 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                         (d, i) =>
                           d.description && (
                             <li key={i}>
-                              {TYPE_LABELS[d.type]}: {d.description}
-                              {d.known && " Уже есть на карте."}
+                              {t(TYPE_LABELS[d.type])}: {about(d.description)}
+                              {d.known && ` ${t("Уже есть на карте.")}`}
                             </li>
                           )
                       )}
@@ -195,7 +197,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
 
               {error && (
                 <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                  {error}
+                  {t(error)}
                 </p>
               )}
             </div>
@@ -214,7 +216,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={preview}
-                      alt="Превью"
+                      alt={t("Превью")}
                       className="max-h-48 rounded-md object-contain"
                     />
                   ) : (
@@ -232,12 +234,12 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                           strokeLinejoin="round"
                         />
                       </svg>
-                      Выберите фото дорожного покрытия
+                      {t("Выберите фото дорожного покрытия")}
                     </>
                   )}
                   {preview && (
                     <span className="text-xs text-slate-400">
-                      Нажмите, чтобы заменить
+                      {t("Нажмите, чтобы заменить")}
                     </span>
                   )}
                 </button>
@@ -254,7 +256,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium text-slate-500">
-                    Широта (latitude)
+                    {t("Широта (latitude)")}
                   </span>
                   <input
                     type="number"
@@ -267,7 +269,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-xs font-medium text-slate-500">
-                    Долгота (longitude)
+                    {t("Долгота (longitude)")}
                   </span>
                   <input
                     type="number"
@@ -283,13 +285,13 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
               {/* Адрес */}
               <label className="block">
                 <span className="mb-1 block text-xs font-medium text-slate-500">
-                  Адрес (необязательно)
+                  {t("Адрес (необязательно)")}
                 </span>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Напр. ул. Достык, 12"
+                  placeholder={t("Напр. ул. Достык, 12")}
                   disabled={phase === "loading"}
                   className="w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm outline-none focus:border-slate-500 disabled:bg-slate-50"
                 />
@@ -297,7 +299,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
 
               {error && (
                 <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">
-                  {error}
+                  {t(error)}
                 </p>
               )}
             </div>
@@ -312,7 +314,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
               onClick={handleDone}
               className="rounded-md bg-slate-900 px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-slate-700"
             >
-              Готово
+              {t("Готово")}
             </button>
           ) : (
             <>
@@ -322,7 +324,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                 disabled={phase === "loading"}
                 className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50"
               >
-                Отмена
+                {t("Отмена")}
               </button>
               <button
                 type="button"
@@ -351,7 +353,7 @@ export default function UploadModal({ onClose }: { onClose: () => void }) {
                     />
                   </svg>
                 )}
-                {phase === "loading" ? "Анализирую…" : "Анализировать"}
+                {t(phase === "loading" ? "Анализирую…" : "Анализировать")}
               </button>
             </>
           )}

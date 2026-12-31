@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Defect } from "@/lib/types";
 import Header from "./Header";
+import { useLanguage } from "./Language";
 import DefectList from "./DefectList";
 import MapView from "./MapView.dynamic";
 import FilterBar, { type Filters, type FilterCategory } from "./FilterBar";
@@ -15,6 +16,7 @@ const emptyFilters = (): Filters => ({
 });
 
 export default function Dashboard({ defects }: { defects: Defect[] }) {
+  const { t } = useLanguage();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -89,7 +91,7 @@ export default function Dashboard({ defects }: { defects: Defect[] }) {
                   : "bg-slate-100 text-slate-600"
               }`}
             >
-              {tab === "map" ? "Карта" : `Список (${filteredDefects.length})`}
+              {tab === "map" ? t("Карта") : t("Список ({n})", { n: filteredDefects.length })}
             </button>
           ))}
         </div>

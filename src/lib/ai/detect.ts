@@ -70,6 +70,8 @@ const RULES = `Типы дефектов:
 
 description — одно короткое предложение по-русски для дорожной службы: что повреждено и где
 (полоса, край, у бордюра). Размеры в сантиметрах не указывай: по кадру их не измерить.
+description_kk — то же предложение на казахском языке (кириллица), например:
+"Қозғалыс жолағында жабынның бойлық жарықшағы көрінеді." Яма — шұңқыр, трещина — жарықшақ, люк — люк.
 confidence — честная вероятность от 0 до 1, что ремонтная бригада на месте подтвердит дефект.`;
 
 const defectFields = {
@@ -81,6 +83,7 @@ const defectFields = {
   x2: { type: "integer" },
   y2: { type: "integer" },
   description: { type: "string" },
+  description_kk: { type: "string" },
 };
 
 const strictObject = (properties: Record<string, unknown>) => ({
@@ -163,9 +166,13 @@ function toDefect(raw: unknown, model: VisionModel, width: number, height: numbe
     severity: item.severity as Severity,
     confidence: Number.isFinite(confidence) ? clamp(confidence, 0, 1) : 0,
     box: toBox(item, model, width, height),
-    description: typeof item.description === "string" ? item.description.trim().slice(0, 300) : "",
+    // две строки: по-русски и по-казахски (разбирает describe в lib/i18n.ts)
+    description: [sentence(item.description), sentence(item.description_kk)].filter(Boolean).join("\n"),
   } satisfies DetectedDefect;
 }
+
+const sentence = (value: unknown) =>
+  typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 300) : "";
 
 const listOf = (json: unknown, key: string): unknown[] => {
   const value = (json as Record<string, unknown> | null)?.[key];

@@ -15,6 +15,7 @@ import {
   formatDate,
   formatConfidence,
 } from "@/lib/constants";
+import { useLanguage } from "./Language";
 import Legend from "./Legend";
 import { DefectCloseup } from "./DefectPhoto";
 
@@ -71,6 +72,7 @@ export default function MapView({
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
+  const { t, place } = useLanguage();
   const markerRefs = useRef<Record<string, L.Marker | null>>({});
 
   const selected = useMemo(
@@ -131,28 +133,28 @@ export default function MapView({
                   </a>
                 )}
                 <p className="text-sm font-semibold text-slate-900">
-                  {TYPE_LABELS[d.type]}
+                  {t(TYPE_LABELS[d.type])}
                 </p>
                 <p className="text-xs">
-                  <span className="text-slate-500">Серьёзность: </span>
+                  <span className="text-slate-500">{t("Серьёзность")}: </span>
                   <span style={{ color: SEVERITY_COLORS[d.severity] }}>
-                    {SEVERITY_LABELS[d.severity]}
+                    {t(SEVERITY_LABELS[d.severity])}
                   </span>
                 </p>
                 <p className="text-xs text-slate-600">
-                  {d.address ?? "Адрес не указан"}
+                  {d.address ? place(d.address) : t("Адрес не указан")}
                 </p>
                 <p className="text-[11px] tabular-nums text-slate-400">
                   📍 {d.latitude.toFixed(4)}, {d.longitude.toFixed(4)}
                 </p>
                 <p className="text-xs text-slate-500">{formatDate(d.detected_at)}</p>
                 <p className="text-xs">
-                  <span className="text-slate-500">Статус: </span>
-                  {STATUS_LABELS[d.status]}
+                  <span className="text-slate-500">{t("Статус")}: </span>
+                  {t(STATUS_LABELS[d.status])}
                 </p>
                 {d.source === "ai" && (
                   <p className="text-xs font-medium text-violet-700">
-                    ✦ ИИ · {formatConfidence(d.ai_confidence)}
+                    ✦ {t("ИИ")} · {formatConfidence(d.ai_confidence)}
                   </p>
                 )}
               </div>

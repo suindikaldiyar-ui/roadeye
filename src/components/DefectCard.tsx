@@ -10,6 +10,7 @@ import {
 import SeverityBadge from "./SeverityBadge";
 import AiBadge from "./AiBadge";
 import { DefectCloseup } from "./DefectPhoto";
+import { useLanguage } from "./Language";
 
 export default function DefectCard({
   defect,
@@ -22,6 +23,7 @@ export default function DefectCard({
   onClick: () => void;
   onOpenPhoto: () => void;
 }) {
+  const { t, place, about } = useLanguage();
   return (
     <button
       type="button"
@@ -41,7 +43,7 @@ export default function DefectCard({
             onOpenPhoto();
           }}
           className="mb-2 block overflow-hidden rounded-md"
-          title="Открыть фото в полном размере"
+          title={t("Открыть фото в полном размере")}
         >
           <DefectCloseup
             src={defect.photo_url}
@@ -55,7 +57,7 @@ export default function DefectCard({
       <div className="flex items-start justify-between gap-2">
         <span className="flex items-center gap-1.5">
           <span className="text-sm font-semibold text-slate-900">
-            {TYPE_LABELS[defect.type]}
+            {t(TYPE_LABELS[defect.type])}
           </span>
           {defect.source === "ai" && (
             <AiBadge confidence={defect.ai_confidence} />
@@ -65,11 +67,11 @@ export default function DefectCard({
       </div>
 
       {defect.description && (
-        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-700">{defect.description}</p>
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-700">{about(defect.description)}</p>
       )}
 
       <p className="mt-1 line-clamp-1 text-xs text-slate-600">
-        {defect.address ?? "Адрес не указан"}
+        {defect.address ? place(defect.address) : t("Адрес не указан")}
       </p>
 
       <p className="mt-0.5 text-[11px] tabular-nums text-slate-400">
@@ -85,7 +87,7 @@ export default function DefectCard({
             STATUS_STYLES[defect.status]
           }`}
         >
-          {STATUS_LABELS[defect.status]}
+          {t(STATUS_LABELS[defect.status])}
         </span>
       </div>
     </button>

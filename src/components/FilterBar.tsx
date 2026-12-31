@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "./Language";
 import type { DefectType, Severity, DefectStatus } from "@/lib/types";
 import {
   TYPE_ORDER,
@@ -83,6 +84,7 @@ export default function FilterBar({
   onToggle: (category: FilterCategory, value: string) => void;
   onReset: () => void;
 }) {
+  const { t } = useLanguage();
   const isActive =
     filters.types.size > 0 ||
     filters.severities.size > 0 ||
@@ -90,22 +92,22 @@ export default function FilterBar({
 
   return (
     <div className="screen-only flex flex-wrap items-center gap-x-5 gap-y-2.5 border-b border-slate-200 bg-white px-5 py-2.5">
-      <Group title="Тип">
-        {TYPE_ORDER.map((t) => (
+      <Group title={t("Тип")}>
+        {TYPE_ORDER.map((type) => (
           <Chip
-            key={t}
-            label={TYPE_LABELS[t]}
-            active={filters.types.has(t)}
-            onClick={() => onToggle("types", t)}
+            key={type}
+            label={t(TYPE_LABELS[type])}
+            active={filters.types.has(type)}
+            onClick={() => onToggle("types", type)}
           />
         ))}
       </Group>
 
-      <Group title="Серьёзность">
+      <Group title={t("Серьёзность")}>
         {SEVERITY_ORDER.map((s) => (
           <Chip
             key={s}
-            label={SEVERITY_LABELS[s]}
+            label={t(SEVERITY_LABELS[s])}
             color={SEVERITY_COLORS[s]}
             active={filters.severities.has(s)}
             onClick={() => onToggle("severities", s)}
@@ -113,11 +115,11 @@ export default function FilterBar({
         ))}
       </Group>
 
-      <Group title="Статус">
+      <Group title={t("Статус")}>
         {STATUS_ORDER.map((st) => (
           <Chip
             key={st}
-            label={STATUS_LABELS[st]}
+            label={t(STATUS_LABELS[st])}
             active={filters.statuses.has(st)}
             onClick={() => onToggle("statuses", st)}
           />
@@ -139,7 +141,7 @@ export default function FilterBar({
             strokeLinejoin="round"
           />
         </svg>
-        Сбросить фильтры
+        {t("Сбросить фильтры")}
       </button>
     </div>
   );

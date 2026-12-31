@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { DefectType, Severity } from "@/lib/types";
+import { LanguageSwitch, useLanguage } from "./Language";
 import { TYPE_LABELS, SEVERITY_LABELS, SEVERITY_COLORS } from "@/lib/constants";
 
 interface AiDefect {
@@ -17,6 +18,7 @@ const WARN_EVERY = 80; // порог предупреждения о расхо�
 type CamState = "idle" | "ready" | "denied" | "unsupported";
 
 export default function CaptureClient() {
+  const { t } = useLanguage();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -163,9 +165,7 @@ export default function CaptureClient() {
         setDefectsFound((n) => n + found.length);
         const top = [...found].sort((a, b) => b.confidence - a.confidence)[0];
         setLastResult(
-          `Яма/дефект: ${TYPE_LABELS[top.type]} · ${
-            SEVERITY_LABELS[top.severity]
-          } · ${Math.round(top.confidence * 100)}%`
+          `${TYPE_LABELS[top.type]} · ${SEVERITY_LABELS[top.severity]} · ${Math.round(top.confidence * 100)}%`
         );
       }
     } catch {
@@ -236,11 +236,10 @@ export default function CaptureClient() {
               strokeLinejoin="round"
             />
           </svg>
-          Назад к дашборду
+          {t("Назад к дашборду")}
         </Link>
-        <span className="text-sm font-semibold tracking-wide">
-          Запись маршрута
-        </span>
+        <span className="hidden text-sm font-semibold tracking-wide sm:block">{t("Запись маршрута")}</span>
+        <LanguageSwitch dark />
       </div>
 
       {/* Превью камеры */}
@@ -257,22 +256,20 @@ export default function CaptureClient() {
         {camState !== "ready" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/90 px-6 text-center">
             {camState === "idle" && (
-              <p className="text-sm text-slate-300">Запрашиваю доступ к камере…</p>
+              <p className="text-sm text-slate-300">{t("Запрашиваю доступ к камере…")}</p>
             )}
             {camState === "unsupported" && (
               <p className="text-sm text-amber-300">
-                Камера не поддерживается. Откройте страницу на телефоне по HTTPS
-                (адрес Vercel).
+                {t("Камера не поддерживается. Откройте страницу на телефоне по HTTPS.")}
               </p>
             )}
             {camState === "denied" && (
               <>
                 <p className="text-sm font-medium text-red-300">
-                  Нет доступа к камере
+                  {t("Нет доступа к камере")}
                 </p>
                 <p className="text-xs text-slate-400">
-                  {camError} Нужен телефон и разрешение на камеру. Камера работает
-                  только по HTTPS (адрес Vercel) или на localhost.
+                  {camError && t(camError)} {t("Нужен телефон и разрешение на камеру. Камера работает только по HTTPS.")}
                 </p>
               </>
             )}
@@ -283,11 +280,10 @@ export default function CaptureClient() {
         <div className="absolute left-3 top-3 rounded-lg bg-black/55 px-2.5 py-1.5 text-xs backdrop-blur">
           {coords ? (
             <span className="tabular-nums">
-              📍 {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)} · ±
-              {Math.round(coords.accuracy)} м
+              📍 {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)} · {t("±{n} м", { n: Math.round(coords.accuracy) })}
             </span>
           ) : (
-            <span className="text-amber-300">📍 {gpsError ?? "поиск GPS…"}</span>
+            <span className="text-amber-300">📍 {t(gpsError ?? "поиск GPS…")}</span>
           )}
         </div>
 
@@ -302,26 +298,26 @@ export default function CaptureClient() {
       {/* Статистика */}
       <div className="grid grid-cols-2 gap-3 px-4 py-4">
         <div className="rounded-xl bg-white/5 px-4 py-3">
-          <p className="text-xs text-slate-400">Отправлено кадров</p>
+          <p className="text-xs text-slate-400">{t("Отправлено кадров")}</p>
           <p className="text-2xl font-bold tabular-nums">{sentFrames}</p>
         </div>
         <div className="rounded-xl bg-white/5 px-4 py-3">
-          <p className="text-xs text-slate-400">Найдено дефектов</p>
+          <p className="text-xs text-slate-400">{t("Найдено дефектов")}</p>
           <p className="text-2xl font-bold tabular-nums text-emerald-400">
             {defectsFound}
           </p>
         </div>
         <div className="col-span-2 rounded-xl bg-white/5 px-4 py-3">
-          <p className="text-xs text-slate-400">Последний кадр</p>
-          <p className="text-sm font-medium">{lastResult}</p>
+          <p className="text-xs text-slate-400">{t("Последний кадр")}</p>
+          <p className="text-sm font-medium">{lastResult.split(" · ").map((part) => t(part)).join(" · ")}</p>
         </div>
       </div>
 
       {/* Интервал */}
       <div className="px-4 pb-2">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-slate-300">Интервал съёмки</span>
-          <span className="font-semibold tabular-nums">{intervalSec} сек</span>
+          <span className="text-slate-300">{t("Интервал съёмки")}</span>
+          <span className="font-semibold tabular-nums">{t("{n} сек", { n: intervalSec })}</span>
         </div>
         <input
           type="range"
@@ -344,11 +340,7 @@ export default function CaptureClient() {
             disabled={!canRecord}
             className="w-full rounded-2xl bg-emerald-500 py-4 text-lg font-semibold text-white transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-400"
           >
-            {canRecord
-              ? "Начать запись"
-              : !coords
-              ? "Ожидание GPS…"
-              : "Нет камеры"}
+            {t(canRecord ? "Начать запись" : !coords ? "Ожидание GPS…" : "Нет камеры")}
           </button>
         ) : (
           <button
@@ -356,12 +348,11 @@ export default function CaptureClient() {
             onClick={stopRecording}
             className="w-full rounded-2xl bg-red-600 py-4 text-lg font-semibold text-white transition-colors hover:bg-red-500"
           >
-            Остановить
+            {t("Остановить")}
           </button>
         )}
         <p className="mt-3 text-center text-xs text-slate-500">
-          Каждый кадр отправляется в ИИ. На телефоне открывайте по HTTPS (адрес
-          Vercel).
+          {t("Каждый кадр отправляется в ИИ. На телефоне открывайте по HTTPS.")}
         </p>
       </div>
 
@@ -369,10 +360,9 @@ export default function CaptureClient() {
       {warnOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-5">
           <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-slate-900">
-            <h3 className="text-base font-semibold">Высокий расход</h3>
+            <h3 className="text-base font-semibold">{t("Высокий расход")}</h3>
             <p className="mt-2 text-sm text-slate-600">
-              Отправлено {sentFrames} кадров. Каждый кадр = запрос к ИИ.
-              Продолжить запись?
+              {t("Отправлено кадров: {n}. Каждый кадр — платный запрос к ИИ. Продолжить запись?", { n: sentFrames })}
             </p>
             <div className="mt-4 flex gap-2">
               <button
@@ -380,14 +370,14 @@ export default function CaptureClient() {
                 onClick={stopAfterWarn}
                 className="flex-1 rounded-xl border border-slate-300 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
-                Остановить
+                {t("Остановить")}
               </button>
               <button
                 type="button"
                 onClick={continueAfterWarn}
                 className="flex-1 rounded-xl bg-slate-900 py-2.5 text-sm font-medium text-white hover:bg-slate-700"
               >
-                Продолжить
+                {t("Продолжить")}
               </button>
             </div>
           </div>

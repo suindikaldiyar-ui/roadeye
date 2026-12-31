@@ -17,6 +17,7 @@ import { sunAltitude } from "@/lib/daylight";
 import { plural } from "@/lib/text";
 
 import { PhotoWithMarks } from "./DefectPhoto";
+import { LanguageSwitch, useLanguage } from "./Language";
 import DefectViewer from "./DefectViewer";
 
 const CameraMap = dynamic(() => import("./CameraMap"), { ssr: false });
@@ -223,6 +224,7 @@ async function readInfo(file: File): Promise<{ duration: number; aspect: number 
 }
 
 export default function CameraClient() {
+  const { t, about } = useLanguage();
   const videoRef = useRef<HTMLVideoElement>(null);
   const readerRef = useRef<FrameReader | null>(null);
 
@@ -946,10 +948,11 @@ export default function CameraClient() {
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
             <path d="M15 18l-6-6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          Админ-панель
+          {t("Админ-панель")}
         </Link>
-        <h1 className="text-lg font-bold tracking-tight text-slate-900">Камера скорой</h1>
-        <div role="tablist" aria-label="Источник видео" className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:ml-auto sm:w-auto">
+        <h1 className="text-lg font-bold tracking-tight text-slate-900">{t("Камера скорой")}</h1>
+        <LanguageSwitch className="ml-auto sm:order-last sm:ml-0" />
+        <div role="tablist" aria-label={t("Источник видео")} className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:ml-auto sm:w-auto">
           {SOURCES.map((s) => (
             <button
               key={s.id}
@@ -961,7 +964,7 @@ export default function CameraClient() {
                 source === s.id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {s.label}
+              {t(s.label)}
             </button>
           ))}
         </div>
@@ -980,7 +983,7 @@ export default function CameraClient() {
             />
             {connected && loadingClip && (
               <p role="status" className="absolute inset-x-0 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-lg bg-slate-900/85 px-4 py-2.5 text-sm text-white">
-                Загружаю запись…
+                {t("Загружаю запись…")}
               </p>
             )}
             {!connected && (
@@ -988,14 +991,14 @@ export default function CameraClient() {
                 <p className="max-w-sm text-sm leading-relaxed text-slate-300">
                   {source === "file" &&
                     (recordings === null
-                      ? "Записи дороги, которые камера уже передала на сервер. Машина может быть выключена."
+                      ? t("Записи дороги, которые камера уже передала на сервер. Машина может быть выключена.")
                       : recordings.length === 0
-                        ? `За ${RECORDING_DAYS} дней записей дороги нет.`
-                        : `За ${RECORDING_DAYS} дней: ${records(recordings.length)}. Выберите день.`)}
+                        ? t("За {n} дней записей дороги нет.", { n: RECORDING_DAYS })
+                        : t("За {n} дней: {list}. Выберите день.", { n: RECORDING_DAYS, list: t(records(recordings.length)) }))}
                   {source === "tab" &&
-                    "Откройте камеру на video.citypoint.ru в соседней вкладке. Нажмите кнопку, выберите эту вкладку, разверните в ней видео на весь экран и вернитесь сюда."}
+                    t("Откройте камеру на video.citypoint.ru в соседней вкладке. Нажмите кнопку, выберите эту вкладку, разверните в ней видео на весь экран и вернитесь сюда.")}
                   {source === "live" &&
-                    "Видео идёт с регистратора напрямую через API. Поток расходует трафик SIM-карты и сам отключается через 30 минут."}
+                    t("Видео идёт с регистратора напрямую через API. Поток расходует трафик SIM-карты и сам отключается через 30 минут.")}
                 </p>
                 {source === "file" ? (
                   <>
@@ -1006,7 +1009,7 @@ export default function CameraClient() {
                         onClick={() => void loadRecordings()}
                         className="min-h-[48px] rounded-lg bg-white px-5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200 disabled:opacity-60"
                       >
-                        {connecting ? "Загружаю…" : "Показать записи с камеры"}
+                        {t(connecting ? "Загружаю…" : "Показать записи с камеры")}
                       </button>
                     ) : (
                       recordings.length > 0 && (
@@ -1021,8 +1024,8 @@ export default function CameraClient() {
                                   onClick={() => void openRecordings(list)}
                                   className="w-full rounded-lg bg-white/10 px-3 py-2.5 text-left text-white transition-colors hover:bg-white/20 disabled:opacity-60"
                                 >
-                                  <span className="block text-sm font-semibold">{day}</span>
-                                  <span className="block text-xs text-slate-300">{records(list.length)}</span>
+                                  <span className="block text-sm font-semibold">{t(day)}</span>
+                                  <span className="block text-xs text-slate-300">{t(records(list.length))}</span>
                                 </button>
                               </li>
                             );
@@ -1031,7 +1034,7 @@ export default function CameraClient() {
                       )
                     )}
                     <label className="inline-flex min-h-[44px] cursor-pointer items-center rounded-lg px-4 text-sm font-medium text-slate-300 underline-offset-4 transition-colors focus-within:ring-2 focus-within:ring-sky-400 hover:text-white hover:underline">
-                      {connecting && recordings !== null ? "Открываю…" : "Или выбрать файл с компьютера"}
+                      {t(connecting && recordings !== null ? "Открываю…" : "Или выбрать файл с компьютера")}
                       <input
                         type="file"
                         multiple
@@ -1056,7 +1059,7 @@ export default function CameraClient() {
                     }}
                     className="min-h-[48px] rounded-lg bg-white px-5 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-200 disabled:opacity-60"
                   >
-                    {connecting ? "Подключаюсь…" : waiting ? "Не ждать" : source === "tab" ? "Выбрать вкладку" : "Подключиться"}
+                    {t(connecting ? "Подключаюсь…" : waiting ? "Не ждать" : source === "tab" ? "Выбрать вкладку" : "Подключиться")}
                   </button>
                 )}
               </div>
@@ -1065,7 +1068,7 @@ export default function CameraClient() {
               <p className="absolute bottom-3 right-3 rounded-md bg-slate-900/80 px-2.5 py-1.5 text-xs tabular-nums text-white">
                 {position.lat.toFixed(5)}, {position.lng.toFixed(5)}
                 <span className="ml-2 text-slate-300">
-                  {position.fromFrame ? "GPS с кадра" : "введены вручную"}
+                  {t(position.fromFrame ? "GPS с кадра" : "введены вручную")}
                 </span>
               </p>
             )}
@@ -1078,10 +1081,10 @@ export default function CameraClient() {
                 message.kind === "error" ? "bg-red-50 text-red-800" : "bg-emerald-50 text-emerald-800"
               }`}
             >
-              {message.text}
+              {message.text.split("; ").map((part) => t(part)).join("; ")}
               {message.report && (
                 <Link href="/report" className="ml-2 font-semibold underline underline-offset-4">
-                  Открыть отчёт
+                  {t("Открыть отчёт")}
                 </Link>
               )}
             </p>
@@ -1090,15 +1093,17 @@ export default function CameraClient() {
           {warnings.length > 0 && (
             <ul role="status" className="grid gap-1.5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {warnings.map((text) => (
-                <li key={text}>{text}</li>
+                <li key={text}>{t(text)}</li>
               ))}
             </ul>
           )}
 
           {askMore && (
             <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              Отправлено кадров: {stats.sent}. Каждый кадр — платный запрос к ИИ. Нажмите
-              «Продолжить», чтобы проверить ещё {CONFIRM_EVERY}.
+              {t("Отправлено кадров: {n}. Каждый кадр — платный запрос к ИИ. Нажмите «Продолжить», чтобы проверить ещё {more}.", {
+                n: stats.sent,
+                more: CONFIRM_EVERY,
+              })}
             </p>
           )}
 
@@ -1114,11 +1119,11 @@ export default function CameraClient() {
                   }`}
                 >
                   {running
-                    ? "Остановить"
+                    ? t("Остановить")
                     : fromServer && left.length === 0
-                      ? "Отметьте записи"
-                      : (askMore || paused ? "Продолжить" : aiOn ? "Искать дефекты" : "Запустить") +
-                      (fromServer ? `, ${records(left.length)}` : "")}
+                      ? t("Отметьте записи")
+                      : t(askMore || paused ? "Продолжить" : aiOn ? "Искать дефекты" : "Запустить") +
+                      (fromServer ? `, ${t(records(left.length))}` : "")}
                 </button>
                 <button
                   type="button"
@@ -1130,21 +1135,21 @@ export default function CameraClient() {
                   }}
                   className="min-h-[48px] rounded-lg border border-slate-300 px-4 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
                 >
-                  {source !== "file" ? "Отключить" : fromServer ? "Другой день" : "Другие записи"}
+                  {t(source !== "file" ? "Отключить" : fromServer ? "Другой день" : "Другие записи")}
                 </button>
                 {source === "file" && (
                   <p className="w-full text-sm text-slate-500 sm:ml-auto sm:w-auto">
                     {fromServer
                       ? running && progress
-                        ? `Идёт ${clips[progress.clip].name}`
+                        ? t("Идёт {name}", { name: t(clips[progress.clip].name) })
                         : aiOn && left.length > 0
-                          ? `Проверка обойдётся примерно в $${price.toFixed(2)}`
+                          ? t("Проверка обойдётся примерно в ${price}", { price: price.toFixed(2) })
                           : ""
                       : progress
                         ? clips.length > 1
-                          ? `Ролик ${progress.clip + 1} из ${clips.length}`
+                          ? t("Ролик {i} из {n}", { i: progress.clip + 1, n: clips.length })
                           : clock(progress.time)
-                        : `${clips.length > 1 ? `Роликов: ${clips.length}, ` : ""}${clock(totalSec)}, до ${expected} кадров`}
+                        : `${clips.length > 1 ? `${t("Роликов: {n}", { n: clips.length })}, ` : ""}${clock(totalSec)}, ${t("до {n} кадров", { n: expected })}`}
                   </p>
                 )}
               </div>
@@ -1152,7 +1157,7 @@ export default function CameraClient() {
               {fromServer && (
                 <div className="mt-4 border-t border-slate-100 pt-3">
                   <div className="flex flex-wrap items-center gap-x-1 text-sm">
-                    <p className="mr-auto font-medium text-slate-900">Что проверить</p>
+                    <p className="mr-auto font-medium text-slate-900">{t("Что проверить")}</p>
                     {(
                       [
                         ["Дневные", (c: Clip) => !c.dark],
@@ -1167,7 +1172,7 @@ export default function CameraClient() {
                         onClick={() => setPicked(test)}
                         className="min-h-[44px] rounded-md px-2.5 font-medium text-sky-700 underline-offset-4 hover:underline disabled:opacity-50"
                       >
-                        {label}
+                        {t(label)}
                       </button>
                     ))}
                   </div>
@@ -1188,7 +1193,7 @@ export default function CameraClient() {
                                 clip.picked = e.target.checked;
                                 refreshClips();
                               }}
-                              aria-label={`Проверить запись ${i + 1}`}
+                              aria-label={t("Проверить запись {n}", { n: i + 1 })}
                               className="h-5 w-5 rounded border-slate-300 accent-slate-900 disabled:opacity-40"
                             />
                           </label>
@@ -1200,21 +1205,21 @@ export default function CameraClient() {
                             className="flex min-h-[48px] min-w-0 flex-1 flex-wrap items-center gap-x-3 py-1.5 pr-3 text-left text-sm disabled:cursor-default"
                           >
                             <span className={`font-medium ${skipped ? "text-slate-400" : "text-slate-900"}`}>
-                              Запись {i + 1}
+                              {t("Запись {n}", { n: i + 1 })}
                             </span>
-                            <span className="tabular-nums text-slate-600">около {timeOf(clip.at!)}</span>
-                            {clip.dark && !skipped && <span className="text-slate-500">темно</span>}
+                            <span className="tabular-nums text-slate-600">{t("около {time}", { time: timeOf(clip.at!) })}</span>
+                            {clip.dark && !skipped && <span className="text-slate-500">{t("темно")}</span>}
                             <span
                               className={`ml-auto ${clip.found ? "font-semibold text-red-700" : "text-slate-500"}`}
                             >
                               {skipped
-                                ? clip.failure!.message
+                                ? t(clip.failure!.message)
                                 : clip.checked
                                   ? clip.found
-                                    ? `Найдено: ${clip.found}`
+                                    ? t("Найдено: {n}", { n: clip.found })
                                     : clip.damaged
-                                      ? "Уже на карте"
-                                      : "Дефектов нет"
+                                      ? t("Уже на карте")
+                                      : t("Дефектов нет")
                                   : ""}
                             </span>
                           </button>
@@ -1223,7 +1228,7 @@ export default function CameraClient() {
                     })}
                   </ul>
                   <p className="mt-2 text-sm text-slate-500">
-                    Нажмите на запись, чтобы посмотреть её бесплатно. Проверяются только отмеченные.
+                    {t("Нажмите на запись, чтобы посмотреть её бесплатно. Проверяются только отмеченные.")}
                   </p>
                 </div>
               )}
@@ -1244,18 +1249,21 @@ export default function CameraClient() {
                     className="h-5 w-5 shrink-0 rounded border-slate-300 accent-slate-900 disabled:opacity-50"
                   />
                   <span>
-                    <span className="block font-medium text-slate-900">Искать дефекты через ИИ</span>
+                    <span className="block font-medium text-slate-900">{t("Искать дефекты через ИИ")}</span>
                     <span className="block text-slate-500">
                       {aiOn
                         ? stats.sent
-                          ? `Расход: около $${stats.cost.toFixed(2)} за ${stats.sent} ${plural(stats.sent, "кадр", "кадра", "кадров")}. Дефекты сразу попадают на дашборд.`
-                          : "Каждый кадр — платный запрос. Дефекты сразу попадают на дашборд."
-                        : "Выключено: только видео, время и координаты. В базу ничего не пишется."}
+                          ? t("Расход: около ${cost} за {frames}. Дефекты сразу попадают на дашборд.", {
+                              cost: stats.cost.toFixed(2),
+                              frames: t(`${stats.sent} ${plural(stats.sent, "кадр", "кадра", "кадров")}`),
+                            })
+                          : t("Каждый кадр — платный запрос. Дефекты сразу попадают на дашборд.")
+                        : t("Выключено: только видео, время и координаты. В базу ничего не пишется.")}
                     </span>
                   </span>
                 </label>
                 <label className="block text-sm text-slate-700">
-                  Отчёт каждые
+                  {t("Отчёт каждые")}
                   <select
                     value={intervalSec}
                     onChange={(e) => setIntervalSec(Number(e.target.value))}
@@ -1263,13 +1271,13 @@ export default function CameraClient() {
                   >
                     {[1, 2, 3, 5, 7, 10, 15].map((n) => (
                       <option key={n} value={n}>
-                        {n} сек
+                        {t("{n} сек", { n })}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="block text-sm text-slate-700">
-                  Координаты, если GPS на кадре не читается
+                  {t("Координаты, если GPS на кадре не читается")}
                   <input
                     value={manual}
                     onChange={(e) => setManual(e.target.value)}
@@ -1287,7 +1295,7 @@ export default function CameraClient() {
                     onChange={(e) => setCropRoad(e.target.checked)}
                     className="h-5 w-5 rounded border-slate-300 accent-slate-900"
                   />
-                  Отправлять только дорогу, без неба и капота
+                  {t("Отправлять только дорогу, без неба и капота")}
                 </label>
               </div>
             </div>
@@ -1302,10 +1310,10 @@ export default function CameraClient() {
               <PhotoWithMarks src={lastFound.photo!} marks={lastFound.defects!} />
               <span className="block px-4 py-3">
                 <span className="block text-sm font-semibold text-slate-900">
-                  Последняя находка: {lastFound.defects!.map((d) => TYPE_LABELS[d.type].toLowerCase()).join(", ")}
+                  {t("Последняя находка: {list}", { list: lastFound.defects!.map((d) => t(TYPE_LABELS[d.type]).toLowerCase()).join(", ") })}
                 </span>
                 <span className="mt-1 block text-sm leading-relaxed text-slate-600">
-                  {lastFound.defects![0].description}
+                  {about(lastFound.defects![0].description)}
                 </span>
               </span>
             </button>
@@ -1331,7 +1339,7 @@ export default function CameraClient() {
                 ]
             ).map(([label, value]) => (
               <div key={label} className="flex flex-col-reverse px-2 py-2.5">
-                <dt className="text-xs text-slate-500">{label}</dt>
+                <dt className="text-xs text-slate-500">{t(label as string)}</dt>
                 <dd className="text-xl font-bold tabular-nums text-slate-900">{value}</dd>
               </div>
             ))}
@@ -1339,22 +1347,22 @@ export default function CameraClient() {
           {stats.still + stats.noGps > 0 && (aiOn || source === "tab") && (
             <p className="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs text-slate-600">
               {[
-                stats.still && `машина стояла: ${stats.still}`,
-                stats.noGps && `не прочитан GPS: ${stats.noGps}`,
+                stats.still && t("машина стояла: {n}", { n: stats.still }),
+                stats.noGps && t("не прочитан GPS: {n}", { n: stats.noGps }),
               ]
                 .filter(Boolean)
                 .join(", ")}
               {stats.noGps > 0 &&
                 source === "tab" &&
-                ". Разверните камеру на весь экран, чтобы надпись с координатами была видна целиком."}
+                `. ${t("Разверните камеру на весь экран, чтобы надпись с координатами была видна целиком.")}`}
             </p>
           )}
           <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto">
             {frames.length === 0 && (
               <li className="px-4 py-8 text-center text-sm text-slate-500">
                 {aiOn
-                  ? "Здесь появятся проверенные кадры. Найденные дефекты сразу попадают на дашборд."
-                  : `Здесь каждые ${intervalSec} сек будет появляться отчёт: кадр, время и координаты машины.`}
+                  ? t("Здесь появятся проверенные кадры. Найденные дефекты сразу попадают на дашборд.")
+                  : t("Здесь каждые {n} сек будет появляться отчёт: кадр, время и координаты машины.", { n: intervalSec })}
               </li>
             )}
             {frames.map((f) => (
@@ -1370,17 +1378,17 @@ export default function CameraClient() {
                   <div className="h-12 w-40 shrink-0 rounded bg-slate-200" />
                 )}
                 <div className="min-w-0 flex-1">
-                  {f.error && <p className="text-sm text-red-700 [overflow-wrap:anywhere]">{f.error}</p>}
+                  {f.error && <p className="text-sm text-red-700 [overflow-wrap:anywhere]">{t(f.error)}</p>}
                   {f.error && !f.defects?.length ? null : f.pending ? (
-                    <p className="text-sm text-slate-500">Проверяю…</p>
+                    <p className="text-sm text-slate-500">{t("Проверяю…")}</p>
                   ) : f.defects === null ? (
                     <p className="text-sm text-slate-600">
-                      {f.lat === undefined ? "Кадр получен, GPS не прочитан" : "Кадр получен"}
+                      {t(f.lat === undefined ? "Кадр получен, GPS не прочитан" : "Кадр получен")}
                     </p>
                   ) : f.defects.length === 0 ? (
                     <p className="text-sm text-slate-600">
-                      Дефектов нет
-                      {f.condition && `, ${CONDITION_LABELS[f.condition]}`}
+                      {t("Дефектов нет")}
+                      {f.condition && `, ${t(CONDITION_LABELS[f.condition])}`}
                     </p>
                   ) : (
                     <ul className="flex flex-wrap gap-x-3 gap-y-1">
@@ -1389,16 +1397,16 @@ export default function CameraClient() {
                           <span
                             className="h-2.5 w-2.5 rounded-full"
                             style={{ background: SEVERITY_COLORS[d.severity] }}
-                            title={SEVERITY_LABELS[d.severity]}
+                            title={t(SEVERITY_LABELS[d.severity])}
                           />
-                          {TYPE_LABELS[d.type]} {formatConfidence(d.confidence)}
-                          {d.known && <span className="font-normal text-slate-500">уже на карте</span>}
+                          {t(TYPE_LABELS[d.type])} {formatConfidence(d.confidence)}
+                          {d.known && <span className="font-normal text-slate-500">{t("уже на карте")}</span>}
                         </li>
                       ))}
                     </ul>
                   )}
                   {f.defects?.[0] && (
-                    <p className="mt-0.5 text-sm leading-snug text-slate-600">{f.defects[0].description}</p>
+                    <p className="mt-0.5 text-sm leading-snug text-slate-600">{about(f.defects[0].description)}</p>
                   )}
                   {f.photo && (
                     <button
@@ -1406,11 +1414,11 @@ export default function CameraClient() {
                       onClick={() => setOpened(f)}
                       className="mt-0.5 text-sm font-medium text-sky-700 underline-offset-4 hover:underline"
                     >
-                      Открыть фото
+                      {t("Открыть фото")}
                     </button>
                   )}
                   <p className="mt-0.5 text-xs tabular-nums text-slate-500">
-                    {f.time}
+                    {t(f.time)}
                     {f.lat !== undefined && `, ${f.lat.toFixed(5)}, ${f.lng!.toFixed(5)}`}
                   </p>
                 </div>
@@ -1424,7 +1432,7 @@ export default function CameraClient() {
         <DefectViewer
           src={opened.photo}
           defects={opened.defects ?? []}
-          title={opened.time}
+          title={t(opened.time)}
           lat={opened.lat}
           lng={opened.lng}
           onClose={() => setOpened(null)}

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLanguage } from "./Language";
 import type { DefectStatus } from "@/lib/types";
 import { STATUS_LABELS, STATUS_ORDER } from "@/lib/constants";
 
@@ -19,6 +20,7 @@ const HINTS: Record<DefectStatus, string> = {
 
 /** Решение администратора по дефекту */
 export default function StatusControl({ id, status: initial }: StatusTarget) {
+  const { t } = useLanguage();
   const router = useRouter();
   const [status, setStatus] = useState(initial);
   const [saving, setSaving] = useState<DefectStatus | null>(null);
@@ -47,7 +49,7 @@ export default function StatusControl({ id, status: initial }: StatusTarget) {
 
   return (
     <div className="border-b border-slate-200 px-4 py-3 sm:px-5">
-      <div role="radiogroup" aria-label="Статус дефекта" className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label={t("Статус дефекта")} className="flex flex-wrap gap-2">
         {STATUS_ORDER.map((option) => (
           <button
             key={option}
@@ -62,12 +64,12 @@ export default function StatusControl({ id, status: initial }: StatusTarget) {
                 : "border-slate-300 text-slate-700 hover:bg-slate-50"
             }`}
           >
-            {saving === option ? "Сохраняю…" : STATUS_LABELS[option]}
+            {t(saving === option ? "Сохраняю…" : STATUS_LABELS[option])}
           </button>
         ))}
       </div>
       <p className={`mt-2 text-sm ${error ? "text-red-700" : "text-slate-600"}`} role={error ? "alert" : undefined}>
-        {error ?? HINTS[status]}
+        {t(error ?? HINTS[status])}
       </p>
     </div>
   );

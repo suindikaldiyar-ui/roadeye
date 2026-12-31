@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLanguage } from "./Language";
 import type { Box, DefectType, Severity } from "@/lib/types";
 import { SEVERITY_COLORS, SEVERITY_FILLS, TYPE_LABELS, formatConfidence } from "@/lib/constants";
 
@@ -23,10 +24,11 @@ export function PhotoWithMarks({
   labels?: boolean;
   className?: string;
 }) {
+  const { t } = useLanguage();
   return (
     <div className={`relative overflow-hidden ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="Фото дороги" className="block h-auto w-full" />
+      <img src={src} alt={t("Фото дороги")} className="block h-auto w-full" />
       {marks.map((mark, i) => {
         if (!mark.box) return null;
         const { x, y, w, h } = mark.box;
@@ -52,7 +54,7 @@ export function PhotoWithMarks({
                 className={`absolute ${vertical} ${side} my-1.5 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold text-white`}
                 style={{ background: SEVERITY_FILLS[mark.severity] }}
               >
-                {TYPE_LABELS[mark.type]}
+                {t(TYPE_LABELS[mark.type])}
                 {mark.confidence != null && ` ${formatConfidence(mark.confidence)}`}
               </span>
             )}
@@ -75,6 +77,7 @@ export function DefectCloseup({
   severity: Severity;
   className?: string;
 }) {
+  const { t } = useLanguage();
   const [ratio, setRatio] = useState<number | null>(null);
   const [frame, setFrame] = useState<HTMLDivElement | null>(null);
 
@@ -107,7 +110,7 @@ export function DefectCloseup({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
-        alt="Дефект крупным планом"
+        alt={t("Дефект крупным планом")}
         style={style}
         ref={(img) => {
           // фото из кэша браузера события load не пришлёт

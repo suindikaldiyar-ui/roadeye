@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import L from "leaflet";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import type { FrameResult } from "./CameraClient";
+import { useLanguage } from "./Language";
 import { MAP_CENTER, MAP_ZOOM, SEVERITY_COLORS, SEVERITY_ORDER, TYPE_LABELS } from "@/lib/constants";
 
 const TRACK_ZOOM = 16;
@@ -26,6 +27,7 @@ function Follow({ lat, lng }: { lat?: number; lng?: number }) {
 
 /** Путь машины и найденные дефекты текущей проверки */
 export default function CameraMap({ frames }: { frames: FrameResult[] }) {
+  const { t } = useLanguage();
   // в ленте новые сверху, путь рисуем от старых к новым
   const track = frames.filter((f) => f.lat !== undefined).reverse();
   const last = track[track.length - 1];
@@ -73,7 +75,7 @@ export default function CameraMap({ frames }: { frames: FrameResult[] }) {
                 fillOpacity: 1,
               }}
             >
-              <Tooltip>{defects.map((d) => TYPE_LABELS[d.type]).join(", ")}</Tooltip>
+              <Tooltip>{defects.map((d) => t(TYPE_LABELS[d.type])).join(", ")}</Tooltip>
             </CircleMarker>
           );
         })}

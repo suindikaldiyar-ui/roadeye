@@ -6,6 +6,7 @@ import type { Overview, PublicDefect } from "@/lib/overview";
 import type { DefectType } from "@/lib/types";
 import { SEVERITY_FILLS, SEVERITY_MEANING, formatConfidence } from "@/lib/constants";
 import { formatDay } from "@/lib/text";
+import { useLanguage } from "../Language";
 import ScanStrip, { type MarkPosition } from "./ScanStrip";
 import { useSize } from "./useSize";
 
@@ -38,6 +39,7 @@ function useReducedMotion() {
 }
 
 export default function Hero({ overview }: { overview: Overview }) {
+  const { lang, t, place, about } = useLanguage();
   const reduced = useReducedMotion();
   const rootRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
@@ -98,15 +100,15 @@ export default function Hero({ overview }: { overview: Overview }) {
   }
 
   return (
-    <section ref={rootRef} aria-label="Находки камеры" className="relative">
+    <section ref={rootRef} aria-label={t("Находки камеры")} className="relative">
       {current ? (
         <ScanStrip key={current.id} defect={current} still={still} onFound={setMark} />
       ) : (
         <div className="flex aspect-[16/10] w-full items-center justify-center bg-[#2a3138] px-6 sm:aspect-[3/1] lg:max-h-[42dvh]">
           <p className="max-w-xl text-center text-xl leading-snug text-white sm:text-2xl">
-            {overview.frames
+            {t(overview.frames
               ? "На проверенных дорогах дефектов с фото пока нет. Как только камера найдёт дефект, кадр появится здесь."
-              : "Проверка дорог ещё не начиналась. Здесь появится кадр с камеры, а на карте — точное место дефекта."}
+              : "Проверка дорог ещё не начиналась. Здесь появится кадр с камеры, а на карте — точное место дефекта.")}
           </p>
         </div>
       )}
@@ -134,43 +136,43 @@ export default function Hero({ overview }: { overview: Overview }) {
             <div className="flex flex-1 flex-col rounded-[14px] bg-sign p-2 text-white">
               {/* белая кайма внутри синего щита, как у дорожного указателя */}
               <div className="flex flex-1 flex-col rounded-[9px] border-2 border-white px-5 pb-4 pt-5" aria-live="polite">
-                <p className="text-[clamp(1.9rem,2.7vw,2.9rem)] font-extrabold leading-[1.02]">{HERE[current.type]}</p>
+                <p className="text-[clamp(1.9rem,2.7vw,2.9rem)] font-extrabold leading-[1.02]">{t(HERE[current.type])}</p>
                 <p className="mt-2 text-xl font-semibold leading-snug [text-wrap:balance]">
-                  {current.address ?? "Адрес уточняется"}
+                  {current.address ? place(current.address) : t("Адрес уточняется")}
                 </p>
                 <p
                   className="mt-3 w-fit rounded px-2.5 pb-1 pt-1.5 text-base font-bold leading-none"
                   style={{ background: SEVERITY_FILLS[current.severity] }}
                 >
-                  {SEVERITY_MEANING[current.severity]}
+                  {t(SEVERITY_MEANING[current.severity])}
                 </p>
                 {current.description && (
-                  <p className="mt-3 text-base leading-snug text-white/90">{current.description}</p>
+                  <p className="mt-3 text-base leading-snug text-white/90">{about(current.description)}</p>
                 )}
                 <p className="mt-auto pt-4 text-sm tabular-nums leading-snug text-white/85">
                   {current.lat.toFixed(5)}, {current.lng.toFixed(5)}
                   <br />
-                  Снято {formatDay(current.date)}
-                  {current.confidence !== null && `, ИИ уверен на ${formatConfidence(current.confidence)}`}
+                  {t("Снято {day}", { day: formatDay(current.date, lang) })}
+                  {current.confidence !== null && `, ${t("ИИ уверен на {value}", { value: formatConfidence(current.confidence) })}`}
                 </p>
               </div>
             </div>
           )}
           {queue.length > 1 && (
             <div className="flex items-center gap-2">
-              <Control label="Предыдущая находка" onClick={() => go(-1)}>
+              <Control label={t("Предыдущая находка")} onClick={() => go(-1)}>
                 <path d="M15 5l-7 7 7 7" />
               </Control>
               {!reduced && (
-                <Control label={paused ? "Продолжить показ" : "Остановить показ"} onClick={() => setPaused((p) => !p)}>
+                <Control label={t(paused ? "Продолжить показ" : "Остановить показ")} onClick={() => setPaused((p) => !p)}>
                   {paused ? <path d="M8 5l11 7-11 7z" /> : <path d="M8 5v14M16 5v14" />}
                 </Control>
               )}
-              <Control label="Следующая находка" onClick={() => go(1)}>
+              <Control label={t("Следующая находка")} onClick={() => go(1)}>
                 <path d="M9 5l7 7-7 7" />
               </Control>
               <p className="ml-1 text-base tabular-nums text-ink/80">
-                {index + 1} из {queue.length}
+                {t("{i} из {n}", { i: index + 1, n: queue.length })}
               </p>
               <button
                 type="button"
@@ -180,7 +182,7 @@ export default function Hero({ overview }: { overview: Overview }) {
                 }}
                 className="ml-auto min-h-[44px] rounded-md px-3 text-base font-semibold text-sign underline-offset-4 hover:underline"
               >
-                На весь экран
+                {t("На весь экран")}
               </button>
             </div>
           )}

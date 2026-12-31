@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { PublicDefect } from "@/lib/overview";
 import { SEVERITY_COLORS, TYPE_LABELS } from "@/lib/constants";
+import { useLanguage } from "../Language";
 import { useSize } from "./useSize";
 
 /** Сколько луч идёт через весь кадр */
@@ -28,6 +29,7 @@ export default function ScanStrip({
   still: boolean;
   onFound: (position: MarkPosition | null) => void;
 }) {
+  const { t } = useLanguage();
   const ref = useRef<HTMLDivElement>(null);
   const size = useSize(ref);
   const [ratio, setRatio] = useState<number | null>(null);
@@ -93,7 +95,7 @@ export default function ScanStrip({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={defect.photo!}
-        alt={`Кадр с камеры: ${TYPE_LABELS[defect.type].toLowerCase()}`}
+        alt={t("Кадр с камеры: {type}", { type: t(TYPE_LABELS[defect.type]).toLowerCase() })}
         className="absolute max-w-none"
         style={photo}
         ref={(img) => {
